@@ -1,0 +1,41 @@
+# Owner-only material: never committed
+_reference/
+# Secrets and signing
+*.jks
+*.keystore
+keystore.properties
+.env
+*.env
+secret.key
+# Real audio
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.webm
+!**/test-fixtures/*.wav
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+server/data/
+# Node / web
+node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/
+.idea/
+*.iml
+# OS
+.DS_Store
+Thumbs.db
