@@ -159,3 +159,9 @@ def test_default_categories(client, admin):
 
 def test_unknown_api_path_is_json_404(client):
     assert client.get("/api/nope").status_code == 404
+
+
+def test_server_settings(client, admin):
+    info = client.get("/api/admin/server", headers=admin).json()
+    assert info["mode"] == "lan" and info["admin_lan_only"] is True
+    assert client.put("/api/admin/server", json={"admin_lan_only": False}, headers=admin).json()["admin_lan_only"] is False
