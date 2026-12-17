@@ -13,7 +13,7 @@ Android parts are kept.
 | 7 | Web PWA for users | done (PR #8), **removed by the scope change** |
 | 8 | Follow-ups, briefs, reports, recurring, persistent reminders | done (PR #9); Android parts kept |
 | 9 | Notebook photo, widget, think-with-me | Android parts carried into 10 (PR #10 closed, superseded) |
-| 10 | Standalone Android: direct AI client, Keystore key, on-device agent; remove server/web/pairing/sync | in progress (branch `standalone-android`) |
+| 10 | Standalone Android: direct AI client, Keystore key, on-device agent; remove server/web/pairing/sync | done on branch `standalone-android`: unit tests and 10 emulator tests pass, voice asset on release `voice-fa-1`; PR open |
 | 11 | Full pass, fixes, release v1.0.0, READMEs | not started |
 
 ## Local environment notes
@@ -27,3 +27,10 @@ Android parts are kept.
 - Emulator: AVD `Dabir_API36`. Instrumented tests (use an in-process mock AI server, no Python):
   `cd android && ./gradlew connectedDebugAndroidTest`.
 - Evals against the real API: set `AVALAI_API_KEY`, then `./gradlew testDebugUnitTest --tests '*EvalTest*'`.
+
+## Milestone 10 notes
+
+- Voice zip for the release asset is built locally at
+  `%TEMP%\claude\...\scratchpad\dabir-voice-fa-ganji_adabi.zip` (rebuild from `_reference/voices/` if gone:
+  zip the contents of `vits-piper-fa_IR-ganji_adabi-medium/`, check the SHA-256 in `Piper.kt`).
+- `adb devices` can hang when an old adb server is stuck: kill `adb.exe` and start it again.

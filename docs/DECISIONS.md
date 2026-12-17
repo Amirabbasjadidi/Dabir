@@ -131,3 +131,12 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
 49. **The weekly report, briefs and the widget are computed from the local database**; no network needed.
 50. **The evaluation set runs as a JVM test** against a scripted mock provider (checks the tool loop and the
     checks themselves); with `AVALAI_API_KEY` set it also runs against the real API and prints a report.
+51. **Out-of-range dates from the model are rejected** (year outside last year … ten years ahead), because a Jalali
+    date sent as Gregorian (`1405-09-27`) parses as a valid date. The error goes back to the model, which retries.
+52. **One mock AI for JVM and emulator tests** (`android/app/src/sharedTest`, a MockWebServer dispatcher ported
+    from the old Python mock), added to both test source sets. With a real key the eval test fails on any failed
+    case; against the mock it only requires the runner and the simple cases to work.
+53. **App backup stays off** (`allowBackup="false"`), which already keeps the encrypted key (and the Keystore-bound
+    ciphertext that could not be decrypted on another phone anyway) out of backups; no separate backup rules.
+54. **The voice zip** `dabir-voice-fa-ganji_adabi.zip` (sherpa-onnx's model directory repacked as zip, SHA-256
+    `d7f5290c…9a56`) is published on the GitHub release `voice-fa-1`, separate from app releases so its URL is stable.
