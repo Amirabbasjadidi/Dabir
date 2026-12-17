@@ -1,0 +1,8 @@
+import { defineConfig } from 'vite'
+import preact from '@preact/preset-vite'
+
+export default defineConfig({
+  plugins: [preact()],
+  server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
+  test: { environment: 'jsdom', include: ['src/**/*.test.ts'], coverage: { reporter: ['text-summary', 'lcov'] } },
+})
