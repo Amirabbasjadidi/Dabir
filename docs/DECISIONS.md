@@ -101,3 +101,33 @@ Decisions made while building Dabir without the owner available. Newest last. Ea
     It reads the local copy (works offline), ticks tasks in place, and refreshes on every local change.
 41. **Think-with-me keeps one conversation per device** (its id stored locally, the messages on the server) until
     the user starts a new one; it uses the "think" model and may change tasks only when asked, always with Undo.
+
+## Scope change: standalone Android app (2026-12-18)
+
+The owner changed the scope: Dabir is now one Android app with no server, web app, admin panel, pairing or
+installers. The app calls the OpenAI-compatible API itself. Decisions 2, 3, 6–13, 15 (server parts), 16–18 (server
+parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed. The rest stand unless changed below.
+
+42. **The API key is protected by the Android Keystore.** An AES-256-GCM key is generated inside the Keystore
+    (non-exportable); the API key is stored only as ciphertext + IV in app-private preferences, which are excluded
+    from Android backup and device transfer. The key is never logged, never shown again after saving (only "set"),
+    and never part of the repository or APK.
+43. **Same provider behaviour as the server had, now in Kotlin** (`ai/`): main model with an 8 s budget, then the
+    fallback model once on error or timeout (not on 401/403); tool calls are executed only from the answer that was
+    kept, and the agent never applies the same mutating call twice in one turn.
+44. **The agent's tools run on the local Room database**, inside the same Undo groups as manual edits. Voice and
+    photo use plan mode: mutating tool calls are recorded, not run, and are applied only after the user confirms
+    the card (all or a selection). Text commands apply at once with Undo.
+45. **Conversations are kept on the phone** (Room): the command bar's conversation lasts 30 minutes of quiet;
+    think-with-me keeps one conversation until the user starts a new one.
+46. **Usage log is local**: each AI call records model, kind, duration, success and token counts; Settings shows
+    the last 30 days. Cost is not guessed: prices differ per provider and are not in the API.
+47. **Plain `http://` base URLs are allowed only for private addresses and `.lan`/`.local` hosts** (enforced in
+    code, the former pairing rule), so a self-hosted model server on the LAN works; everything else needs HTTPS
+    with normal certificate checks.
+48. **The Persian Piper voice is downloaded by the app** from this repository's GitHub release (a zip with a pinned
+    SHA-256) or imported from a file the user picked, instead of from a Dabir server. Until then, and if it fails,
+    the phone's own TTS speaks. The APK stays small.
+49. **The weekly report, briefs and the widget are computed from the local database**; no network needed.
+50. **The evaluation set runs as a JVM test** against a scripted mock provider (checks the tool loop and the
+    checks themselves); with `AVALAI_API_KEY` set it also runs against the real API and prints a report.
