@@ -9,8 +9,8 @@ Read this first when resuming. Milestones from the build brief, one PR each.
 | 3 | Server: provider layer, agent, voice, evaluation set | done (PR #3); evals only run against the mock so far (no key during the build) |
 | 4 | Admin panel | done (PR #4) |
 | 5 | Android: offline tasks and reminders | done (PR #5) |
-| 6 | Android: pairing, sync, chat, voice, TTS | done (PR #6, Piper voice in branch `m6b-piper-voice`) |
-| 7 | Web PWA for users | not started |
+| 6 | Android: pairing, sync, chat, voice, TTS | done (PR #6, #7) |
+| 7 | Web PWA for users | in progress (branch `m7-web-user-app`) |
 | 8 | Follow-ups, briefs, reports, recurring, persistent reminders | not started |
 | 9 | Notebook photo, widget, think-with-me | not started |
 | 10 | Both installers, backup, docs | not started |

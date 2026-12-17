@@ -29,4 +29,6 @@ function Root() {
 }
 
 applyDocument()
+// Installable PWA with an offline shell on HTTPS; over plain HTTP (LAN mode) browsers allow no service worker.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => {})
 render(<><Root /><Toasts /></>, document.getElementById('app')!)

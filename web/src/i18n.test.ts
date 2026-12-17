@@ -15,5 +15,7 @@ describe('i18n', () => {
     expect(formatDate('2026-03-21', 'fa', 'jalali')).toContain('فروردین')
     expect(formatDate('2026-03-21', 'fa', 'jalali')).toContain('۱۴۰۵')
     expect(formatDate('2026-03-21', 'en', 'gregorian')).toBe('March 21, 2026')
+    expect(formatDate('2026-12-18', 'fa', 'jalali', true)).toBe('جمعه ۲۷ آذر ۱۴۰۵')
+    expect(formatDate('2026-12-18', 'en', 'gregorian', true)).toBe('Friday, December 18, 2026')
   })
 })

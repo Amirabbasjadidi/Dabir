@@ -1,5 +1,6 @@
 """App factory. Run with: uvicorn --factory dabir.main:create_app"""
 import logging
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,6 +11,9 @@ from fastapi.staticfiles import StaticFiles
 
 from . import __version__, api_agent, i18n, tasks, users, voice
 from .core import ApiError, Config, error_response, open_ctx, request_lang
+
+
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 def create_app(data_dir: Path | str | None = None, config: Config | None = None) -> FastAPI:
@@ -58,7 +62,8 @@ def create_app(data_dir: Path | str | None = None, config: Config | None = None)
                 raise ApiError(404, "not_found")
             f = (web / path).resolve()
             if path and f.is_file() and web.resolve() in f.parents:
-                return FileResponse(f)
+                # The service worker must be re-checked on every visit, or updates would wait for the browser.
+                return FileResponse(f, headers={"Cache-Control": "no-cache"} if path == "sw.js" else None)
             return FileResponse(web / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
