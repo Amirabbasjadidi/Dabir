@@ -331,3 +331,26 @@ def admin_revoke(device_id: int, admin=Depends(current_admin), c: Ctx = Depends(
     if not n:
         raise ApiError(404, "not_found")
     return {"ok": True}
+
+
+# --- admin: server settings --------------------------------------------------------------------------------
+
+class ServerSettings(BaseModel):
+    admin_lan_only: bool | None = None
+
+
+@router.get("/api/admin/server")
+def server_info(admin=Depends(current_admin), c: Ctx = Depends(ctx)):
+    from . import __version__
+    from .core import get_setting
+    return {"version": __version__, "mode": c.config.mode, "public_url": c.config.public_url,
+            "admin_lan_only": get_setting(c, "admin_lan_only", "1") == "1", "schema": c.schema,
+            "users": c.one("SELECT COUNT(*) FROM users")[0]}
+
+
+@router.put("/api/admin/server")
+def server_update(body: ServerSettings, admin=Depends(current_admin), c: Ctx = Depends(ctx)):
+    from .core import set_setting
+    if body.admin_lan_only is not None:
+        set_setting(c, "admin_lan_only", "1" if body.admin_lan_only else "0")
+    return server_info(admin, c)
