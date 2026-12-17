@@ -16,6 +16,7 @@ def make_client(tmp_path):
 
     def make(mode="lan", data=None):
         app = create_app(config=Config(data_dir=data or tmp_path, mode=mode))
+        app.state.ctx.extra["scheduler"] = False  # tests call briefs.tick() with a fixed clock
         c = TestClient(app, client=("127.0.0.1", 50000))
         c.__enter__()
         clients.append(c)

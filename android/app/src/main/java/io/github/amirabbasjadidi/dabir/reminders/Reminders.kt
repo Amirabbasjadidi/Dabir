@@ -162,6 +162,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     Reminders.ACTION_DONE -> {
                         app.reminders.cancel(id)
                         app.repo.complete(id)
+                        app.syncSoon()
                     }
                     Reminders.ACTION_SNOOZE -> {
                         NotificationManagerCompat.from(context).cancel(id.hashCode())
@@ -183,6 +184,7 @@ class RescheduleReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 app.reminders.rescheduleAll(app.repo.allOpen())
+                app.briefs.schedule()
             } finally {
                 result.finish()
             }

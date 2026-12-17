@@ -144,6 +144,16 @@ class Repository(private val db: AppDatabase, private val reminders: ReminderSin
         return Undo(listOf(before), listOf(next.id))
     }
 
+    /** Moves open tasks to [date], keeping their time and reminder (evening review). One undo for all. */
+    suspend fun moveTo(ids: List<String>, date: LocalDate): Undo {
+        val before = ids.mapNotNull { dao.get(it) }.filter { it.doneAt == null && it.deletedAt == null }
+        for (t in before) {
+            val d = date.toString()
+            save(t, t.copy(dueDate = d, remindAt = if (t.remindAt != null) remindAtFor(d, t.dueTime) ?: t.remindAt else null, updatedAt = nowStamp()))
+        }
+        return Undo(before, emptyList())
+    }
+
     suspend fun uncomplete(id: String) {
         val before = dao.get(id) ?: return
         save(before, before.copy(doneAt = null, updatedAt = nowStamp()))

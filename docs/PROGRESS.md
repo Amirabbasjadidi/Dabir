@@ -10,8 +10,8 @@ Read this first when resuming. Milestones from the build brief, one PR each.
 | 4 | Admin panel | done (PR #4) |
 | 5 | Android: offline tasks and reminders | done (PR #5) |
 | 6 | Android: pairing, sync, chat, voice, TTS | done (PR #6, #7) |
-| 7 | Web PWA for users | in progress (branch `m7-web-user-app`) |
-| 8 | Follow-ups, briefs, reports, recurring, persistent reminders | not started |
+| 7 | Web PWA for users | done (PR #8) |
+| 8 | Follow-ups, briefs, reports, recurring, persistent reminders | in progress (branch `m8-briefs-reports`) |
 | 9 | Notebook photo, widget, think-with-me | not started |
 | 10 | Both installers, backup, docs | not started |
 | 11 | Full end-to-end pass, fixes, release v1.0.0 | not started |

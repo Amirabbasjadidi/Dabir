@@ -32,5 +32,7 @@ test('AI provider test connection against the mock', async ({ page }) => {
 test('non-admin cannot open the admin panel', async ({ page }) => {
   await signIn(page, 'sara', 'SaraPass1234')
   await page.goto('/admin')
-  await expect(page.getByRole('tab')).toHaveCount(0)
+  // The user app shows instead (its own task tabs), with none of the admin panel's tabs.
+  await expect(page.getByRole('tab', { name: /امروز/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /کاربران|هوش مصنوعی|مصرف/ })).toHaveCount(0)
 })

@@ -82,3 +82,13 @@ Decisions made while building Dabir without the owner available. Newest last. Ea
 34. **The dev/test harness (`python -m dabir.dev`) raises the login and pairing rate limits 20×** through
     `Config.rate_limit_scale`, because browser and emulator suites sign in many times a minute. Production
     never sets it; the limits themselves are tested in `server/tests/test_auth.py`.
+35. **Briefs are built in code, not by the AI model.** Morning brief and evening review are short fixed sentences
+    from the task lists, so they arrive even when the provider is down and cost nothing. (`server/dabir/briefs.py`)
+36. **Android schedules its own briefs and reminders; the server pushes only to browsers.** The phone uses local
+    exact alarms from its local copy (works with the server off); the server scheduler (30 s tick, `sent_marks`
+    so each brief/reminder is sent once, persistent reminders every 10 minutes, a 12-hour window for missed ones)
+    sends Web Push only to users with a browser subscription. Both can fire for a user with both; that is accepted.
+37. **Evening review "Move to tomorrow" keeps each task's time and moves its reminder with it**, and is one undo.
+    The evening brief is not sent when nothing is left.
+38. **VAPID key pair is generated on first use** and the private key kept in the encrypted settings store.
+    Push services that answer 404/410 have their subscription deleted.

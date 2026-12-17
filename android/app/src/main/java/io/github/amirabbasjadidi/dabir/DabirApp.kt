@@ -27,6 +27,7 @@ class DabirApp : Application() {
     lateinit var repo: Repository
     lateinit var api: Api
     lateinit var syncer: Syncer
+    val briefs by lazy { io.github.amirabbasjadidi.dabir.reminders.Briefs(this) }
     val piper by lazy { io.github.amirabbasjadidi.dabir.voice.Piper(this) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -40,6 +41,7 @@ class DabirApp : Application() {
         api = Api({ prefs.state.value.server }, { prefs.token }, { prefs.state.value.lang })
         syncer = Syncer(api, repo, prefs)
         if (prefs.state.value.paired) SyncWorker.periodic(this)
+        briefs.schedule()
     }
 
     /** Sync now in the app (fast) and leave a background job that retries when the network comes back. */

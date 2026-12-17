@@ -85,3 +85,36 @@ test('secure context: microphone button and an installable app with a service wo
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)
   expect(scope).toMatch(/\/$/)
 })
+
+test('evening review moves unfinished tasks to tomorrow; weekly report counts what was done', async ({ page, request }) => {
+  const u = await newUser(request, 'eve')
+  const h = { Authorization: `Bearer ${u.token}` }
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tehran' })
+  await request.post('/api/tasks', { data: { title: 'Left for later', due_date: today }, headers: h })
+  const done = await (await request.post('/api/tasks', { data: { title: 'Finished', due_date: today }, headers: h })).json()
+  await request.patch(`/api/tasks/${done.task.id}`, { data: { done: true }, headers: h })
+  await signIn(page, u.username, 'UserPass12345')
+
+  await page.getByRole('button', { name: 'مرور شب' }).click()
+  const card = page.getByRole('dialog', { name: 'مرور شب' })
+  await expect(card).toContainText('Left for later')
+  await card.getByRole('button', { name: 'انتقال به فردا' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'به فردا رفت' })).toBeVisible()
+  await page.getByRole('tab', { name: /فردا/ }).click()
+  await expect(page.getByRole('button', { name: /Left for later/ })).toBeVisible()
+
+  await page.getByRole('button', { name: 'گزارش هفته' }).click()
+  await expect(page.getByRole('dialog', { name: 'گزارش هفته' })).toContainText('۱ کار انجام شد')
+})
+
+test('notifications: honest message without HTTPS, a switch with it', async ({ page, request }) => {
+  // Headless Chromium reports notifications as denied whatever is granted; act like a browser that has not asked yet.
+  await page.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'default' }))
+  const u = await newUser(request, 'push')
+  await signIn(page, u.username, 'UserPass12345')
+  await page.getByRole('button', { name: 'تنظیمات' }).click()
+  await expect(page.getByRole('button', { name: 'روشن کردن اعلان‌ها' })).toBeVisible()
+  await page.addInitScript(() => Object.defineProperty(window, 'isSecureContext', { get: () => false }))
+  await page.reload()
+  await expect(page.getByText(/اعلان وب فقط با HTTPS/)).toBeVisible()
+})

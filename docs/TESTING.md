@@ -24,3 +24,16 @@ back, survive a reload and are removed on sign-out; plain-HTTP mode hides the mi
 through the confirmation card (nothing saved before confirming); secure context shows the microphone and
 registers the service worker. Unit tests (`npm test`): Jalali math (every day 2000–2040 against Intl), the local
 store (patches, pending rows, offline, undo, per-user copies) and the view filters.
+
+## Briefs, review, weekly report, Web Push (Milestone 8)
+
+Automated: `server/tests/test_briefs.py` (brief texts, move to tomorrow + undo, isolation, weekly report, push
+subscribe rules, scheduler sends each brief/reminder once, persistent repeat, dead subscriptions dropped);
+`web/e2e/user.spec.ts` (evening review moves tasks, weekly report, honest notification message without HTTPS);
+Android `BriefTest` (unit) and `ReminderTest.eveningReviewNotifiesAndMovesLeftToTomorrow` (emulator).
+
+Manual (needs a real HTTPS deployment, so not in CI):
+- [ ] On an HTTPS server, Settings → Notifications → Turn on; "Send a test notification" arrives.
+- [ ] A reminder set from the phone also arrives in the browser at its time (best effort, may be late).
+- [ ] On iPhone, the app added to the home screen can turn notifications on (iOS 16.4+); in Safari it says why not.
+- [ ] Phone: the morning brief appears at the set time with the server off; the evening review's "Move to tomorrow" works.

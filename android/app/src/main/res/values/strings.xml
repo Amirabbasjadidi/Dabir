@@ -76,7 +76,7 @@
     <string name="battery_other">بقیهٔ گوشی‌ها: تنظیمات ← برنامه‌ها ← دبیر ← باتری ← «بدون محدودیت».</string>
     <string name="briefs">برنامهٔ صبح و مرور عصر</string>
     <string name="morning_brief">برنامهٔ صبح</string>
-    <string name="evening_review">مرور عصر</string>
+    <string name="evening_review">مرور شب</string>
     <string name="server">سرور</string>
     <string name="not_paired">هنوز به سرور وصل نیست. کارها روی همین گوشی ذخیره می‌شوند.</string>
     <string name="pair">اتصال به سرور</string>
@@ -146,4 +146,20 @@
     <string name="pick_time">انتخاب ساعت</string>
     <string name="clear">پاک کردن</string>
     <string name="device_revoked">این گوشی از طرف سرور قطع شده است. دوباره وصل شوید.</string>
+    <string name="brief_morning_title">صبح بخیر</string>
+    <string name="brief_nothing">امروز کار ثبت‌شده‌ای نداری.</string>
+    <string name="brief_today">امروز %1$s کار داری: %2$s.</string>
+    <string name="brief_overdue">%1$s کار عقب‌افتاده هم مانده.</string>
+    <string name="brief_evening">%1$s کار مانده: %2$s. به فردا منتقلشان کنم؟</string>
+    <string name="brief_more"> و %1$s کار دیگر</string>
+    <string name="move_to_tomorrow">انتقال به فردا</string>
+    <string name="moved_tomorrow">%1$s کار به فردا رفت.</string>
+    <string name="nothing_left">کاری نمانده. شب خوش!</string>
+    <string name="report_done">%1$s کار انجام شد</string>
+    <string name="report_created">%1$s کار تازه</string>
+    <string name="report_followups">%1$s پیگیری باز</string>
+    <string name="report_overdue">عقب‌افتاده‌ها</string>
+    <string name="report_by_category">به تفکیک دسته</string>
+    <string name="report_day">%1$s: %2$s کار</string>
+    <string name="brief_times">زمان‌ها</string>
 </resources>

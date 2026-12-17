@@ -8,6 +8,7 @@ import { navigate } from '../router'
 import { setState, useStore, type Theme, type User } from '../store'
 import { Button, Field, Notice, toast, useT } from '../ui'
 import { sync, useLocal, wipeAll } from './local'
+import { disablePush, enablePush, pushState, type PushState } from './push'
 
 interface Device { id: number; name: string; platform: string; created_at: string; last_seen: string; current: boolean }
 
@@ -77,6 +78,8 @@ export function SettingsPage() {
           {installPrompt && <Button onClick={() => installPrompt.prompt()}><Download size={18} aria-hidden="true" /> {t('installApp')}</Button>}
         </section>
 
+        <Notifications />
+
         <section>
           <h2>{t('devices')}</h2>
           <ul class="devices-list">
@@ -100,5 +103,37 @@ export function SettingsPage() {
       </main>
       {pairing && <PairingDialog path="/api/pair/codes" onClose={() => setPairing(false)} />}
     </div>
+  )
+}
+
+function Notifications() {
+  const t = useT()
+  const { user } = useStore()
+  const [state, setPush] = useState<PushState | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [times, setTimes] = useState({ morning_time: user!.morning_time, evening_time: user!.evening_time })
+  useEffect(() => { pushState().then(setPush) }, [])
+  const run = (f: () => Promise<PushState>) => { setBusy(true); f().then(setPush, (e) => toast(String(e.message || e))).finally(() => setBusy(false)) }
+  return (
+    <section>
+      <h2>{t('notifications')}</h2>
+      {state === 'unsupported' && <Notice kind="info">{t('pushUnsupported')}</Notice>}
+      {state === 'denied' && <Notice>{t('pushDenied')}</Notice>}
+      {state === 'on' && <p>{t('pushOn')}</p>}
+      {state === 'off' && <Button variant="primary" busy={busy} onClick={() => run(enablePush)}>{t('pushEnable')}</Button>}
+      {state === 'on' && (
+        <div class="row-actions">
+          <Button onClick={() => api('/api/push/test', { method: 'POST' }).catch(() => {})}>{t('pushTest')}</Button>
+          <Button busy={busy} onClick={() => run(disablePush)}>{t('pushDisable')}</Button>
+        </div>
+      )}
+      {state && state !== 'unsupported' && <p class="muted">{t('pushBestEffort')}</p>}
+      <fieldset class="choice">
+        <legend>{t('briefTimes')}</legend>
+        <label class="field">{t('morningBrief')}<input type="time" dir="ltr" value={times.morning_time} onChange={(e) => setTimes({ ...times, morning_time: e.currentTarget.value })} /></label>
+        <label class="field">{t('eveningReview')}<input type="time" dir="ltr" value={times.evening_time} onChange={(e) => setTimes({ ...times, evening_time: e.currentTarget.value })} /></label>
+      </fieldset>
+      <Button onClick={() => api<User>('/api/me', { method: 'PATCH', body: times }).then((u) => { setState({ user: u }); toast(t('saved')) }, (e) => toast(e.message))}>{t('save')}</Button>
+    </section>
   )
 }

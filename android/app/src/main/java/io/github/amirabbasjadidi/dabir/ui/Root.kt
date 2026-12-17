@@ -45,7 +45,7 @@ import java.time.LocalDate
 @Composable
 fun <T> StateFlow<T>.collectAsStateWithLifecycleCompat(): State<T> = collectAsState()
 
-enum class Route { HOME, SETTINGS, BATTERY, PAIR }
+enum class Route { HOME, SETTINGS, BATTERY, PAIR, REPORT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,7 +64,7 @@ fun Screen(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit
 }
 
 @Composable
-fun DabirRoot(app: DabirApp, openTaskId: String?) {
+fun DabirRoot(app: DabirApp, openTaskId: String?, openBrief: String? = null) {
     val prefs by app.prefs.state.collectAsState()
     DabirTheme(prefs.theme, prefs.persian) {
         var route by rememberSaveable { mutableStateOf(Route.HOME) }
@@ -72,9 +72,11 @@ fun DabirRoot(app: DabirApp, openTaskId: String?) {
         Scaffold(snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = if (route == Route.HOME) 72.dpx else 0.dpx)) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
             Box(Modifier.padding(pad).consumeWindowInsets(pad)) {
                 when (route) {
-                    Route.HOME -> Home(app, snackbar, openTaskId, onSettings = { route = Route.SETTINGS }, onBattery = { route = Route.BATTERY })
+                    Route.HOME -> Home(app, snackbar, openTaskId, openBrief, onSettings = { route = Route.SETTINGS }, onBattery = { route = Route.BATTERY },
+                        onReport = { route = Route.REPORT })
                     Route.SETTINGS -> SettingsScreen({ route = Route.HOME }, { route = Route.BATTERY }) { ServerSection { route = Route.PAIR } }
                     Route.BATTERY -> BatteryGuide { route = Route.SETTINGS }
+                    Route.REPORT -> ReportScreen { route = Route.HOME }
                     Route.PAIR -> PairScreen(onBack = { route = Route.SETTINGS }, onPaired = { route = Route.HOME })
                 }
             }
@@ -84,7 +86,8 @@ fun DabirRoot(app: DabirApp, openTaskId: String?) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Home(app: DabirApp, snackbar: SnackbarHostState, openTaskId: String?, onSettings: () -> Unit, onBattery: () -> Unit) {
+fun Home(app: DabirApp, snackbar: SnackbarHostState, openTaskId: String?, openBrief: String?, onSettings: () -> Unit, onBattery: () -> Unit,
+         onReport: () -> Unit) {
     val prefs by app.prefs.state.collectAsState()
     val tasks by app.repo.tasks.collectAsState(emptyList())
     val categories by app.repo.categories.collectAsState(emptyList())
@@ -93,6 +96,7 @@ fun Home(app: DabirApp, snackbar: SnackbarHostState, openTaskId: String?, onSett
     var view by rememberSaveable { mutableStateOf(View.TODAY) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var reviewing by rememberSaveable { mutableStateOf(openBrief == "evening") }
     LaunchedEffect(openTaskId) { if (openTaskId != null) editing = app.repo.get(openTaskId) }
     LaunchedEffect(Unit) { app.syncSoon() }
 
@@ -106,6 +110,8 @@ fun Home(app: DabirApp, snackbar: SnackbarHostState, openTaskId: String?, onSett
 
     Screen(stringResource(R.string.app_name), null, actions = {
         SyncBadge(app)
+        IconAction(R.drawable.ic_sunset, stringResource(R.string.evening_review), { reviewing = true })
+        IconAction(R.drawable.ic_chart_column, stringResource(R.string.weekly_report), onReport)
         IconAction(R.drawable.ic_settings, stringResource(R.string.settings), onSettings)
     }) {
         Column(Modifier.fillMaxSize()) {
@@ -136,6 +142,10 @@ fun Home(app: DabirApp, snackbar: SnackbarHostState, openTaskId: String?, onSett
           CommandBar(app, snackbar)
         }
     }
+    if (reviewing) EveningReviewDialog(app, onMoved = { undo, n ->
+        app.syncSoon()
+        offerUndo(context.getString(R.string.moved_tomorrow, io.github.amirabbasjadidi.dabir.core.Dates.digits(n.toString(), prefs.persian)), undo)
+    }, onDismiss = { reviewing = false })
     val today = LocalDate.now()
     if (adding || editing != null) {
         val task = editing

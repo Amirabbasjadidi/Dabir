@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.amirabbasjadidi.dabir.DabirApp
 import io.github.amirabbasjadidi.dabir.R
 import io.github.amirabbasjadidi.dabir.core.CalendarKind
+import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
 import io.github.amirabbasjadidi.dabir.ui.theme.ThemeMode
 
@@ -75,7 +77,7 @@ fun ignoringBattery(context: android.content.Context) =
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, serverSection: @Composable () -> Unit) {
     val app = DabirApp.get(LocalContext.current)
-    val p by app.prefs.state.collectAsStateWithLifecycleCompat()
+    val p by app.prefs.state.collectAsState()
     Screen(stringResource(R.string.settings), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.space4), verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
             ReminderHealth(onBatteryGuide)
@@ -87,6 +89,7 @@ fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, serverSection
             SectionTitle(stringResource(R.string.calendar))
             Chips(listOf(CalendarKind.JALALI.name to stringResource(R.string.jalali), CalendarKind.GREGORIAN.name to stringResource(R.string.gregorian)),
                 p.calendar.name) { app.prefs.setCalendar(CalendarKind.valueOf(it)); app.pushProfile() }
+            BriefSettings()
             serverSection()
             SectionTitle(stringResource(R.string.notifications))
             OutlinedButton(onClick = onBatteryGuide) { Text(stringResource(R.string.battery_guide)) }
@@ -122,5 +125,37 @@ fun BatteryGuide(onBack: () -> Unit) {
                 Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/** Morning brief and evening review: on/off and times (local alarms; the server gets the times for web push). */
+@Composable
+fun BriefSettings() {
+    val app = DabirApp.get(LocalContext.current)
+    val p by app.prefs.state.collectAsState()
+    var picking by remember { mutableStateOf<String?>(null) }
+    fun set(enabled: Boolean = p.briefs, morning: String = p.morning, evening: String = p.evening) {
+        app.prefs.setBriefs(enabled, morning, evening)
+        app.briefs.schedule()
+        app.pushProfile()
+    }
+    SectionTitle(stringResource(R.string.briefs))
+    SwitchRow(stringResource(R.string.briefs), p.briefs, { set(enabled = it) }, R.drawable.ic_sunrise)
+    if (p.briefs) Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+        OutlinedButton(onClick = { picking = "morning" }) {
+            Text(stringResource(R.string.morning_brief) + " · " + Dates.time(java.time.LocalTime.parse(p.morning), p.persian))
+        }
+        OutlinedButton(onClick = { picking = "evening" }) {
+            Text(stringResource(R.string.evening_review) + " · " + Dates.time(java.time.LocalTime.parse(p.evening), p.persian))
+        }
+    }
+    picking?.let { which ->
+        TimePickerDialog(java.time.LocalTime.parse(if (which == "morning") p.morning else p.evening), { t ->
+            if (t != null) {
+                val hhmm = "%02d:%02d".format(t.hour, t.minute)
+                if (which == "morning") set(morning = hhmm) else set(evening = hhmm)
+            }
+            picking = null
+        }, { picking = null })
     }
 }
