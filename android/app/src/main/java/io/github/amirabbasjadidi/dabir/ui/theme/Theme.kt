@@ -33,8 +33,14 @@ private val Light = lightColorScheme(
     background = Color(0xFFF7FAF9), onBackground = Color(0xFF0F1F1C),
     surface = Color(0xFFFFFFFF), onSurface = Color(0xFF0F1F1C),
     surfaceVariant = Color(0xFFEEF4F2), onSurfaceVariant = Color(0xFF4B5B58),
-    surfaceContainer = Color(0xFFEEF4F2),
-    outline = Color(0xFFD5E0DD), outlineVariant = Color(0xFFD5E0DD),
+    surfaceContainer = Color(0xFFEEF4F2), surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFF3F7F6), surfaceContainerHighest = Color(0xFFE6EEEC), surfaceBright = Color.White, surfaceDim = Color(0xFFE6EEEC),
+    secondaryContainer = Color(0xFFCCFBF1), onSecondaryContainer = Color(0xFF134E4A),
+    tertiaryContainer = Color(0xFFFFEDD5), onTertiaryContainer = Color(0xFF7C2D12),
+    errorContainer = Color(0xFFFEE2E2), onErrorContainer = Color(0xFF7F1D1D),
+    inverseSurface = Color(0xFF0F1F1C), inverseOnSurface = Color(0xFFE6F0EE), inversePrimary = Color(0xFF2DD4BF),
+    surfaceTint = Color(0xFF0F766E),
+    outline = Color(0xFF8FA39F), outlineVariant = Color(0xFFD5E0DD),
     error = Color(0xFFB91C1C), onError = Color.White,
 )
 
@@ -46,8 +52,14 @@ private val Dark = darkColorScheme(
     background = Color(0xFF0B1513), onBackground = Color(0xFFE6F0EE),
     surface = Color(0xFF12201D), onSurface = Color(0xFFE6F0EE),
     surfaceVariant = Color(0xFF1A2C28), onSurfaceVariant = Color(0xFF9FB3AE),
-    surfaceContainer = Color(0xFF1A2C28),
-    outline = Color(0xFF2A3D39), outlineVariant = Color(0xFF2A3D39),
+    surfaceContainer = Color(0xFF1A2C28), surfaceContainerLowest = Color(0xFF07100E), surfaceContainerLow = Color(0xFF12201D),
+    surfaceContainerHigh = Color(0xFF1F332F), surfaceContainerHighest = Color(0xFF263B37), surfaceBright = Color(0xFF263B37), surfaceDim = Color(0xFF0B1513),
+    secondaryContainer = Color(0xFF134E4A), onSecondaryContainer = Color(0xFFCCFBF1),
+    tertiaryContainer = Color(0xFF7C2D12), onTertiaryContainer = Color(0xFFFFEDD5),
+    errorContainer = Color(0xFF7F1D1D), onErrorContainer = Color(0xFFFEE2E2),
+    inverseSurface = Color(0xFFE6F0EE), inverseOnSurface = Color(0xFF0F1F1C), inversePrimary = Color(0xFF0F766E),
+    surfaceTint = Color(0xFF2DD4BF),
+    outline = Color(0xFF5E746F), outlineVariant = Color(0xFF2A3D39),
     error = Color(0xFFF87171), onError = Color(0xFF2A0000),
 )
 

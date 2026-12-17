@@ -7,8 +7,8 @@ Read this first when resuming. Milestones from the build brief, one PR each.
 | 1 | Scaffold, CI, design system | done (PR #1) |
 | 2 | Server: data model, auth, users, pairing | done (PR #2) |
 | 3 | Server: provider layer, agent, voice, evaluation set | done (PR #3); evals only run against the mock so far (no key during the build) |
-| 4 | Admin panel | in progress (branch `m4-admin`) |
-| 5 | Android: offline tasks and reminders | not started |
+| 4 | Admin panel | done (PR #4) |
+| 5 | Android: offline tasks and reminders | in progress (branch `m5-android-offline`) |
 | 6 | Android: pairing, sync, chat, voice, TTS | not started |
 | 7 | Web PWA for users | not started |
 | 8 | Follow-ups, briefs, reports, recurring, persistent reminders | not started |
@@ -28,3 +28,5 @@ Read this first when resuming. Milestones from the build brief, one PR each.
   `server/.venv/Scripts/python -m dabir.dev --data server/data-dev --web web/dist` → http://127.0.0.1:8000
   (admin / AdminPass1234, sara / SaraPass1234).
 - Web e2e: `cd web && npx playwright test` (starts its own dev server on port 8123).
+- Emulator: AVD `Dabir_API36` (created for this project). `adb` screenshots via `adb exec-out screencap -p`.
+  Instrumented tests: `cd android && ./gradlew connectedDebugAndroidTest` (needs network once for the test runner).

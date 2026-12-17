@@ -386,6 +386,8 @@ def _apply_task_change(c: Ctx, conn, user_id: int, ch: Change, tz: str) -> str:
     if ch.op == "delete":
         delete_task(c, conn, user_id, ch.id)
         return "applied"
+    # A client that completed a recurring task offline already created the next occurrence itself.
+    next_created = bool(ch.fields.get("_next_created"))
     fields = clean_task_fields(ch.fields)
     status = "applied"
     if ch.base_rev is not None and ch.base_rev != row["rev"]:
@@ -401,7 +403,7 @@ def _apply_task_change(c: Ctx, conn, user_id: int, ch: Change, tz: str) -> str:
         fields = merged
     if fields:
         was_done = row["done_at"]
-        if fields.get("done_at") and not was_done and row["recurrence"]:
+        if fields.get("done_at") and not was_done and row["recurrence"] and not next_created:
             done_at = fields.pop("done_at")
             complete_task(c, conn, user_id, ch.id, tz=tz)
             conn.execute("UPDATE tasks SET done_at = ? WHERE id = ?", (done_at, ch.id))
