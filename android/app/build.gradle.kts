@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -5,6 +7,22 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+}
+
+// sherpa-onnx (Apache-2.0) runs the Piper voice on the phone. Its AAR is only on GitHub releases (no Maven), so the
+// build downloads it once into app/libs (git-ignored) and checks its SHA-256. 1.13.x is the last line whose Android
+// build still includes the espeak-ng phonemizer that Piper voices need (docs/VOICE.md).
+val sherpaVersion = "1.13.8"
+val sherpaSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
+val sherpaAar = file("libs/sherpa-onnx-$sherpaVersion.aar")
+fun sha256(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+if (!sherpaAar.exists() || sha256(sherpaAar) != sherpaSha256) {
+    sherpaAar.parentFile.mkdirs()
+    val tmp = File(sherpaAar.path + ".part")
+    URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar")
+        .toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+    check(sha256(tmp) == sherpaSha256) { "sherpa-onnx AAR checksum mismatch" }
+    tmp.renameTo(sherpaAar)
 }
 
 // Release signing comes from keystore.properties (git-ignored; the release workflow writes it from secrets).
@@ -25,6 +43,13 @@ android {
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
         versionName = providers.gradleProperty("versionName").orNull ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Phones (64- and 32-bit ARM) and the x86_64 emulator; 32-bit x86 is left out to keep the APK smaller.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    }
+
+    packaging {
+        // Only the JNI library and ONNX Runtime are used; the C and C++ API libraries are not.
+        jniLibs.excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
     }
 
     signingConfigs {
@@ -74,6 +99,7 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
     implementation(libs.zxing.cpp)
+    implementation(files(sherpaAar))
     ksp(libs.room.compiler)
     debugImplementation(libs.compose.ui.tooling)
 

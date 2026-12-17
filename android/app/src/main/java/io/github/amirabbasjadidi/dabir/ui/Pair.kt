@@ -213,6 +213,7 @@ fun ServerSection(onPair: () -> Unit) {
         app.prefs.setProfile(p.userName, it, p.vocabulary); app.pushProfile()
     }
     SwitchRow(stringResource(R.string.speak_replies), p.speak, { app.prefs.setSpeak(it) }, R.drawable.ic_volume_2)
+    if (p.speak) VoiceSection(app)
     var vocab by remember { mutableStateOf(p.vocabulary.joinToString("\n")) }
     OutlinedTextField(vocab, { vocab = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.vocabulary)) }, minLines = 3)
     if (vocab.lines().filter { it.isNotBlank() } != p.vocabulary) {
@@ -309,4 +310,44 @@ private fun CameraPreview(onResult: (String) -> Unit) {
     }
     AndroidView(factory = { PreviewView(it).apply { this.controller = controller; scaleType = PreviewView.ScaleType.FILL_CENTER } },
         modifier = Modifier.fillMaxSize())
+}
+
+/** The on-device Persian voice: ready, or a button to download it from the server (with progress). */
+@Composable
+fun VoiceSection(app: DabirApp) {
+    val scope = rememberCoroutineScope()
+    var installed by remember { mutableStateOf(app.piper.installed) }
+    var progress by remember { mutableStateOf<Float?>(null) }
+    var serverHas by remember { mutableStateOf<Boolean?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    val p by app.prefs.state.collectAsStateWithLifecycleCompat()
+    LaunchedEffect(installed) {
+        if (!installed) serverHas = runCatching { app.api.get("/api/voice")["available"]!!.jsonPrimitive.content == "true" }.getOrNull()
+    }
+    when {
+        installed -> Text(stringResource(R.string.voice_ready), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        progress != null -> Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            Text(stringResource(R.string.voice_downloading, Dates.digits(((progress!! * 100).toInt()).toString(), p.persian)),
+                style = MaterialTheme.typography.bodySmall)
+            androidx.compose.material3.LinearProgressIndicator(progress = { progress!! }, modifier = Modifier.fillMaxWidth())
+        }
+        serverHas == false -> Text(stringResource(R.string.voice_fallback), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else -> Notice(stringResource(R.string.voice_missing)) {
+            OutlinedButton(onClick = {
+                progress = 0f; failed = null
+                scope.launch {
+                    try {
+                        app.piper.install(app.api) { progress = it }
+                        installed = true
+                    } catch (e: Exception) {
+                        failed = e.message
+                    }
+                    progress = null
+                }
+            }, enabled = serverHas == true) { Text(stringResource(R.string.voice_download)) }
+            failed?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
 }

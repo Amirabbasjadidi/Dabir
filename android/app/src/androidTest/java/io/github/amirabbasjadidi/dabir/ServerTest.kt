@@ -101,6 +101,21 @@ class ServerTest {
         assertTrue("نان بخر" in app.repo.allOpen().map { it.title })
     }
 
+    /** CI puts the Persian Piper voice on the server (as the installer does); the phone downloads and uses it. */
+    @Test fun persianVoiceDownloadsAndSpeaks() = runBlocking {
+        pair()
+        assertTrue(app.api.get("/api/voice")["available"]!!.jsonPrimitive.content == "true")
+        app.piper.remove()
+        var last = 0f
+        app.piper.install(app.api) { last = it }
+        assertTrue(app.piper.installed)
+        assertEquals(1f, last, 0.001f)
+        val (samples, rate) = app.piper.synthesize("باشه، «زنگ به کیان» برای فردا ساعت ده ثبت شد.")!!
+        assertEquals(22050, rate)
+        assertTrue(samples.size > rate) // more than a second of speech
+        assertTrue(samples.any { kotlin.math.abs(it) > 0.05f }) // not silence
+    }
+
     @Test fun revokedDeviceIsNoticed() = runBlocking {
         pair()
         assertTrue(app.syncer.run())

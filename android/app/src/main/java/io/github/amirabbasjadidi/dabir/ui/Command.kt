@@ -105,7 +105,7 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
     var conversation by remember { mutableStateOf<String?>(null) }
     var proposal by remember { mutableStateOf<Proposal?>(null) }
     val recorder = remember { Recorder(context) }
-    val speaker = remember { Speaker(context, app.api) }
+    val speaker = remember { Speaker(context, app.api, app.piper) }
     DisposableEffect(Unit) { onDispose { speaker.stop(); recorder.stop() } }
     val res = remember(p.lang) { context }
     fun err(e: ApiException) = if (e.status == 0) res.getString(R.string.error_network) else (e.message ?: e.code)

@@ -27,6 +27,7 @@ class DabirApp : Application() {
     lateinit var repo: Repository
     lateinit var api: Api
     lateinit var syncer: Syncer
+    val piper by lazy { io.github.amirabbasjadidi.dabir.voice.Piper(this) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
