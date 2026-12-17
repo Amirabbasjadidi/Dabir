@@ -53,3 +53,26 @@ def new_user(client, admin):
         assert r.status_code == 200, r.text
         return login(client, username, password)
     return make
+
+
+@pytest.fixture
+def mock_ai(client):
+    """Points the provider at the in-process mock provider. Returns the mock app (script via .state.script)."""
+    import httpx
+
+    from dabir import mock_provider, provider
+    mock = mock_provider.create_app()
+    ctx = client.app.state.ctx
+    ctx.extra["transport"] = httpx.ASGITransport(app=mock)
+    provider.save_settings(ctx, {"ai_base_url": "http://mock/v1", "ai_api_key": "test-key"})
+    return mock
+
+
+def call(name, **args):
+    import json
+    return {"role": "assistant", "content": None, "tool_calls": [
+        {"id": f"c_{name}_{len(json.dumps(args))}", "type": "function", "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}]}
+
+
+def say(text):
+    return {"role": "assistant", "content": text}
