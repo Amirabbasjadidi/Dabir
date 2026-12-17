@@ -16,6 +16,7 @@ MESSAGES: dict[str, dict[str, str]] = {
     "username_taken": {"fa": "این نام کاربری قبلاً گرفته شده.", "en": "That username is taken."},
     "invalid": {"fa": "ورودی نامعتبر است.", "en": "Invalid input."},
     "last_admin": {"fa": "آخرین مدیر را نمی‌شود حذف یا غیرمدیر کرد.", "en": "The last admin cannot be removed or demoted."},
+    "vision_unconfigured": {"fa": "خواندن عکس هنوز فعال نیست. مدیر باید در پنل یک مدل تصویر انتخاب و آزمایش کند.", "en": "Reading photos is not enabled yet. The admin must choose and test a vision model in the panel."},
     "provider_unconfigured": {"fa": "سرویس هوش مصنوعی هنوز تنظیم نشده. مدیر باید کلید API را در پنل وارد کند.", "en": "The AI service is not configured yet. The admin must enter the API key in the panel."},
     "provider_error": {"fa": "سرویس هوش مصنوعی جواب نداد. کمی بعد دوباره امتحان کنید.", "en": "The AI service did not answer. Try again shortly."},
     "nothing_to_undo": {"fa": "چیزی برای برگرداندن نیست.", "en": "Nothing to undo."},

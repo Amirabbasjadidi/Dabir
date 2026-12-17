@@ -45,7 +45,7 @@ import java.time.LocalDate
 @Composable
 fun <T> StateFlow<T>.collectAsStateWithLifecycleCompat(): State<T> = collectAsState()
 
-enum class Route { HOME, SETTINGS, BATTERY, PAIR, REPORT }
+enum class Route { HOME, SETTINGS, BATTERY, PAIR, REPORT, THINK }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,10 +73,11 @@ fun DabirRoot(app: DabirApp, openTaskId: String?, openBrief: String? = null) {
             Box(Modifier.padding(pad).consumeWindowInsets(pad)) {
                 when (route) {
                     Route.HOME -> Home(app, snackbar, openTaskId, openBrief, onSettings = { route = Route.SETTINGS }, onBattery = { route = Route.BATTERY },
-                        onReport = { route = Route.REPORT })
+                        onReport = { route = Route.REPORT }, onThink = { route = Route.THINK })
                     Route.SETTINGS -> SettingsScreen({ route = Route.HOME }, { route = Route.BATTERY }) { ServerSection { route = Route.PAIR } }
                     Route.BATTERY -> BatteryGuide { route = Route.SETTINGS }
                     Route.REPORT -> ReportScreen { route = Route.HOME }
+                    Route.THINK -> ThinkScreen { route = Route.HOME }
                     Route.PAIR -> PairScreen(onBack = { route = Route.SETTINGS }, onPaired = { route = Route.HOME })
                 }
             }
@@ -87,7 +88,7 @@ fun DabirRoot(app: DabirApp, openTaskId: String?, openBrief: String? = null) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Home(app: DabirApp, snackbar: SnackbarHostState, openTaskId: String?, openBrief: String?, onSettings: () -> Unit, onBattery: () -> Unit,
-         onReport: () -> Unit) {
+         onReport: () -> Unit, onThink: () -> Unit) {
     val prefs by app.prefs.state.collectAsState()
     val tasks by app.repo.tasks.collectAsState(emptyList())
     val categories by app.repo.categories.collectAsState(emptyList())
@@ -95,7 +96,7 @@ fun Home(app: DabirApp, snackbar: SnackbarHostState, openTaskId: String?, openBr
     val context = LocalContext.current
     var view by rememberSaveable { mutableStateOf(View.TODAY) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
-    var adding by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(openBrief == "add") } // the widget's +
     var reviewing by rememberSaveable { mutableStateOf(openBrief == "evening") }
     LaunchedEffect(openTaskId) { if (openTaskId != null) editing = app.repo.get(openTaskId) }
     LaunchedEffect(Unit) { app.syncSoon() }
@@ -110,6 +111,7 @@ fun Home(app: DabirApp, snackbar: SnackbarHostState, openTaskId: String?, openBr
 
     Screen(stringResource(R.string.app_name), null, actions = {
         SyncBadge(app)
+        if (prefs.paired) IconAction(R.drawable.ic_message_circle, stringResource(R.string.think_with_me), onThink)
         IconAction(R.drawable.ic_sunset, stringResource(R.string.evening_review), { reviewing = true })
         IconAction(R.drawable.ic_chart_column, stringResource(R.string.weekly_report), onReport)
         IconAction(R.drawable.ic_settings, stringResource(R.string.settings), onSettings)

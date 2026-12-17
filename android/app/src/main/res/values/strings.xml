@@ -137,9 +137,6 @@
     <string name="photo_reading">در حال خواندن عکس…</string>
     <string name="weekly_report">گزارش هفته</string>
     <string name="clear_chat">پاک کردن گفتگو</string>
-    <string name="widget_title">کارهای امروز</string>
-    <string name="widget_empty">کاری نمانده</string>
-    <string name="widget_add">افزودن</string>
     <string name="prev_month">ماه قبل</string>
     <string name="next_month">ماه بعد</string>
     <string name="pick_date">انتخاب تاریخ</string>
@@ -162,4 +159,18 @@
     <string name="report_by_category">به تفکیک دسته</string>
     <string name="report_day">%1$s: %2$s کار</string>
     <string name="brief_times">زمان‌ها</string>
+    <string name="notebook_photo">عکس دفترچه</string>
+    <string name="take_photo">گرفتن عکس</string>
+    <string name="choose_photo">انتخاب از گالری</string>
+    <string name="reading_photo">در حال خواندن عکس…</string>
+    <string name="photo_nothing">متن خوانایی در عکس پیدا نشد.</string>
+    <string name="photo_unreadable">این عکس باز نشد.</string>
+    <string name="think_with_me">با هم فکر کنیم</string>
+    <string name="new_chat">گفت‌وگوی تازه</string>
+    <string name="think_hint">هر چه در ذهنت است بنویس: اولویت‌ها، برنامهٔ هفته، کاری که گیر کرده. دبیر فقط وقتی چیزی را تغییر می‌دهد که خودت بخواهی.</string>
+    <string name="think_placeholder">بنویس…</string>
+    <string name="widget_title">کارهای امروز</string>
+    <string name="widget_empty">برای امروز کاری نمانده.</string>
+    <string name="widget_add">افزودن کار</string>
+    <string name="widget_description">کارهای امروز و عقب‌افتاده، با تیک زدن</string>
 </resources>

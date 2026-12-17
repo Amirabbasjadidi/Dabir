@@ -118,3 +118,30 @@ test('notifications: honest message without HTTPS, a switch with it', async ({ p
   await page.reload()
   await expect(page.getByText(/اعلان وب فقط با HTTPS/)).toBeVisible()
 })
+
+test('notebook photo: lines shown editable, tasks proposed, applied only on confirm', async ({ page, request }) => {
+  const u = await newUser(request, 'photo')
+  await signIn(page, u.username, 'UserPass12345')
+  // The browser shrinks photos to JPEG; this tiny PNG carries the "handwriting" the mock vision model reads.
+  await page.evaluate(() => { (window as any).createImageBitmap = () => Promise.reject(new Error('keep original')) })
+  await page.getByTestId('photo-file').setInputFiles('e2e/fixtures/notebook.png')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('textbox')).toHaveValue('Call Kian tomorrow at 10\nBuy milk')
+  await expect(dialog.getByRole('checkbox').first()).toBeChecked()
+  await dialog.getByRole('button', { name: 'اعمال' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'تغییر اعمال شد' })).toBeVisible()
+})
+
+test('think with me keeps the conversation', async ({ page, request }) => {
+  const u = await newUser(request, 'think')
+  await signIn(page, u.username, 'UserPass12345')
+  await page.getByRole('button', { name: 'با هم فکر کنیم' }).click()
+  const box = page.getByRole('textbox', { name: 'بنویس…' })
+  await box.fill('این هفته روی چی تمرکز کنم؟')
+  await box.press('Enter')
+  const log = page.getByRole('log')
+  await expect(log.locator('.bubble.user')).toHaveText('این هفته روی چی تمرکز کنم؟')
+  await expect(log.locator('.bubble.assistant:not(.muted)')).toHaveCount(1)
+  await page.reload()
+  await expect(log.locator('.bubble.user')).toHaveText('این هفته روی چی تمرکز کنم؟') // resumed from the server
+})

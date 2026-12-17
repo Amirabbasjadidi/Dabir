@@ -92,3 +92,12 @@ Decisions made while building Dabir without the owner available. Newest last. Ea
     The evening brief is not sent when nothing is left.
 38. **VAPID key pair is generated on first use** and the private key kept in the encrypted settings store.
     Push services that answer 404/410 have their subscription deleted.
+39. **Notebook photos go in two steps: read, then plan.** The vision model only writes the page's lines
+    (`/api/agent/read-photo`); the user sees and can edit them, then the normal agent plans tasks that are applied
+    only after confirmation, exactly like voice. If no vision model is set, the error says the admin must choose
+    and test one. Phones and browsers shrink photos to 1600 px JPEG first (handwriting stays readable, uploads
+    stay small); the server accepts JPEG/PNG/WebP up to 8 MB.
+40. **The Android widget uses plain RemoteViews, not Jetpack Glance**, to avoid another library for one list.
+    It reads the local copy (works offline), ticks tasks in place, and refreshes on every local change.
+41. **Think-with-me keeps one conversation per device** (its id stored locally, the messages on the server) until
+    the user starts a new one; it uses the "think" model and may change tasks only when asked, always with Undo.

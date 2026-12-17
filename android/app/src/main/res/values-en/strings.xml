@@ -137,9 +137,6 @@
     <string name="photo_reading">Reading the photo…</string>
     <string name="weekly_report">Weekly report</string>
     <string name="clear_chat">Clear conversation</string>
-    <string name="widget_title">Today</string>
-    <string name="widget_empty">Nothing left</string>
-    <string name="widget_add">Add</string>
     <string name="prev_month">Previous month</string>
     <string name="next_month">Next month</string>
     <string name="pick_date">Pick a date</string>
@@ -162,4 +159,18 @@
     <string name="report_by_category">By category</string>
     <string name="report_day">%1$s: %2$s done</string>
     <string name="brief_times">Times</string>
+    <string name="notebook_photo">Notebook photo</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="choose_photo">Choose from gallery</string>
+    <string name="reading_photo">Reading the photo…</string>
+    <string name="photo_nothing">No readable text was found in the photo.</string>
+    <string name="photo_unreadable">This photo could not be opened.</string>
+    <string name="think_with_me">Think with me</string>
+    <string name="new_chat">New conversation</string>
+    <string name="think_hint">Write whatever is on your mind: priorities, the week ahead, something stuck. Dabir changes things only when you ask.</string>
+    <string name="think_placeholder">Write…</string>
+    <string name="widget_title">Today</string>
+    <string name="widget_empty">Nothing left for today.</string>
+    <string name="widget_add">Add task</string>
+    <string name="widget_description">Today and overdue tasks, tick them off</string>
 </resources>

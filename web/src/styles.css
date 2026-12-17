@@ -189,3 +189,12 @@ th { color: var(--text-muted); font-weight: 500; }
 .report-bar { width: 70%; min-height: 3px; background: var(--primary); border-radius: 4px 4px 0 0; align-self: end; }
 .report-n, .report-day { font-size: var(--fs-caption); color: var(--text-muted); }
 .plain { margin: 0; padding-inline-start: var(--space-5); }
+.round-btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+.think { display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; max-width: 760px; margin: 0 auto; }
+.think-log { overflow-y: auto; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.think-hint { margin: auto 0; text-align: center; }
+.bubble { margin: 0; padding: var(--space-3) var(--space-4); border-radius: 16px; max-width: 85%; white-space: pre-wrap; line-height: 1.7; }
+.bubble.user { align-self: flex-end; background: var(--primary); color: var(--on-primary); border-end-end-radius: 4px; }
+.bubble.assistant { align-self: flex-start; background: var(--surface-2, var(--surface)); border: 1px solid var(--border); border-end-start-radius: 4px; }
+.think-bar { padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+.think-bar textarea { resize: none; min-height: 52px; max-height: 160px; field-sizing: content; }

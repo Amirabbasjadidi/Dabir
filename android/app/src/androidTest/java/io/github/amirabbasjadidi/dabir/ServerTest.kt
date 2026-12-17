@@ -89,16 +89,40 @@ class ServerTest {
 
     @Test fun voicePlanNeedsConfirmation() = runBlocking {
         pair()
+        val item = "نان بخر ${System.nanoTime() % 100000}" // unique, so a server kept from an earlier run does not matter
         // The mock provider reads the transcript after a marker in the "audio" (the real recorder is not used here).
-        val audio = java.io.File(app.cacheDir, "test.m4a").apply { writeBytes("....DABIR-TRANSCRIPT:اضافه کن نان بخر".toByteArray()) }
+        val audio = java.io.File(app.cacheDir, "test.m4a").apply { writeBytes("....DABIR-TRANSCRIPT:اضافه کن $item".toByteArray()) }
         val transcript = app.api.upload("/api/agent/transcribe", audio, "audio/mp4")["transcript"]!!.jsonPrimitive.content
-        assertEquals("اضافه کن نان بخر", transcript)
+        assertEquals("اضافه کن $item", transcript)
         val plan = app.api.post("/api/agent/plan", buildJsonObject { put("text", transcript); put("source", "voice") })
         assertTrue(app.syncer.run())
-        assertTrue("نان بخر" !in app.repo.allOpen().map { it.title }) // nothing saved before confirming
+        assertTrue(item !in app.repo.allOpen().map { it.title }) // nothing saved before confirming
         app.api.post("/api/agent/apply", buildJsonObject { put("plan_id", plan["plan_id"]!!.jsonPrimitive.content) })
         assertTrue(app.syncer.run())
-        assertTrue("نان بخر" in app.repo.allOpen().map { it.title })
+        assertTrue(item in app.repo.allOpen().map { it.title })
+    }
+
+    /** A camera-size photo is shrunk on the phone and read by the (mock) vision model; tasks wait for confirmation. */
+    @Test fun notebookPhotoIsShrunkAndRead() = runBlocking {
+        pair()
+        val big = android.graphics.Bitmap.createBitmap(4000, 3000, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
+        val src = java.io.File(app.cacheDir, "camera.jpg").apply { outputStream().use { big.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) } }
+        val jpeg = io.github.amirabbasjadidi.dabir.ui.shrinkPhoto(app, android.net.Uri.fromFile(src))
+        val size = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(jpeg.path, size)
+        assertEquals(1600, maxOf(size.outWidth, size.outHeight))
+        val lines = app.api.upload("/api/agent/read-photo", jpeg, "image/jpeg")["transcript"]!!.jsonPrimitive.content
+        assertTrue(lines, "زنگ به کیان" in lines) // the mock's stand-in handwriting
+        val plan = app.api.post("/api/agent/plan", buildJsonObject { put("text", lines); put("source", "photo") })
+        assertTrue(plan["actions"]!!.jsonArray.isNotEmpty())
+    }
+
+    @Test fun thinkWithMeKeepsTheConversation() = runBlocking {
+        pair()
+        val first = app.api.post("/api/agent/message", buildJsonObject { put("text", "این هفته روی چی تمرکز کنم؟"); put("mode", "think") })
+        val id = first["conversation_id"]!!.jsonPrimitive.content
+        val history = app.api.get("/api/agent/conversations/$id")["messages"]!!.jsonArray
+        assertTrue(history.any { it.jsonObject["role"]!!.jsonPrimitive.content == "user" })
     }
 
     /** CI puts the Persian Piper voice on the server (as the installer does); the phone downloads and uses it. */

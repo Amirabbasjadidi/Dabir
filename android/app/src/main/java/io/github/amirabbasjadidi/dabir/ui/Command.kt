@@ -1,5 +1,19 @@
 package io.github.amirabbasjadidi.dabir.ui
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.net.Uri
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.core.content.FileProvider
+import android.media.ExifInterface
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -76,16 +90,39 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-private enum class Busy { NONE, RECORDING, TRANSCRIBING, THINKING }
+private enum class Busy { NONE, RECORDING, TRANSCRIBING, READING, THINKING }
 
 /** A proposal from voice: the transcript (editable), the agent's reply and the actions to confirm. */
-private class Proposal(transcript: String) {
+private class Proposal(transcript: String, val source: String = "voice") {
     var transcript by mutableStateOf(transcript)
     var planId by mutableStateOf<String?>(null)
     var reply by mutableStateOf("")
     val actions = mutableStateListOf<Pair<String, Boolean>>() // summary, selected
     var thinking by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
+}
+
+/** Notebook photo -> JPEG of at most 1600 px on the long side, upright (handwriting reads fine at that size). */
+internal fun shrinkPhoto(context: Context, uri: Uri): File {
+    val src = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw java.io.IOException("unreadable")
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(src, 0, src.size, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1600) sample *= 2
+    var bmp = BitmapFactory.decodeByteArray(src, 0, src.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        ?: throw java.io.IOException("not an image")
+    val k = 1600f / maxOf(bmp.width, bmp.height)
+    if (k < 1f) bmp = Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt(), (bmp.height * k).toInt(), true)
+    val rotation = when (ExifInterface(src.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
+    }
+    if (rotation != 0f) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(rotation) }, true)
+    val out = File(context.cacheDir, "photos").apply { mkdirs() }.resolve("upload-${System.nanoTime()}.jpg")
+    out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+    return out
 }
 
 private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
@@ -145,7 +182,7 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         scope.launch {
             try {
                 val r = app.api.post("/api/agent/plan", buildJsonObject {
-                    put("text", pr.transcript); put("source", "voice")
+                    put("text", pr.transcript); put("source", pr.source)
                     put("conversation_id", conversation?.let(::JsonPrimitive) ?: JsonNull)
                 })
                 conversation = r.str("conversation_id")
@@ -184,6 +221,32 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         runCatching { recorder.start(); busy = Busy.RECORDING }
     }
 
+    fun readPhoto(uri: Uri) {
+        busy = Busy.READING
+        scope.launch {
+            try {
+                val jpeg = withContext(Dispatchers.IO) { shrinkPhoto(context, uri) }
+                val r = try { app.api.upload("/api/agent/read-photo", jpeg, "image/jpeg") } finally { jpeg.delete() }
+                busy = Busy.NONE
+                val lines = r.str("transcript").orEmpty()
+                if (lines.isBlank()) { snackbar.showSnackbar(res.getString(R.string.photo_nothing), withDismissAction = true); return@launch }
+                val pr = Proposal(lines, "photo")
+                proposal = pr
+                plan(pr)
+            } catch (e: ApiException) {
+                busy = Busy.NONE
+                snackbar.showSnackbar(err(e), withDismissAction = true)
+            } catch (e: java.io.IOException) {
+                busy = Busy.NONE
+                snackbar.showSnackbar(res.getString(R.string.photo_unreadable), withDismissAction = true)
+            }
+        }
+    }
+    var shot by remember { mutableStateOf<Uri?>(null) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> shot?.let { if (ok) readPhoto(it) } }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(::readPhoto) }
+    var photoMenu by remember { mutableStateOf(false) }
+
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     fun hasMic() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
@@ -191,6 +254,7 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         val status = when (busy) {
             Busy.RECORDING -> R.string.listening
             Busy.TRANSCRIBING -> R.string.transcribing
+            Busy.READING -> R.string.reading_photo
             Busy.THINKING -> R.string.thinking
             Busy.NONE -> null
         }
@@ -202,6 +266,23 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.space3, vertical = Dimens.space2),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+            Box {
+                IconButton(onClick = { photoMenu = true }, enabled = p.paired && busy == Busy.NONE, modifier = Modifier.size(Dimens.tap)) {
+                    Ic(R.drawable.ic_camera, stringResource(R.string.notebook_photo))
+                }
+                DropdownMenu(photoMenu, { photoMenu = false }) {
+                    DropdownMenuItem({ Text(stringResource(R.string.take_photo)) }, leadingIcon = { Ic(R.drawable.ic_camera, null) }, onClick = {
+                        photoMenu = false
+                        val f = File(context.cacheDir, "photos").apply { mkdirs() }.resolve("page.jpg")
+                        shot = FileProvider.getUriForFile(context, context.packageName + ".files", f)
+                        takePhoto.launch(shot!!)
+                    })
+                    DropdownMenuItem({ Text(stringResource(R.string.choose_photo)) }, leadingIcon = { Ic(R.drawable.ic_image, null) }, onClick = {
+                        photoMenu = false
+                        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    })
+                }
+            }
             OutlinedTextField(
                 text, { text = it }, Modifier.weight(1f).heightIn(min = Dimens.tap),
                 placeholder = { Text(stringResource(if (p.paired) R.string.type_command else R.string.needs_server)) },

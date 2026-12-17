@@ -37,3 +37,14 @@ Manual (needs a real HTTPS deployment, so not in CI):
 - [ ] A reminder set from the phone also arrives in the browser at its time (best effort, may be late).
 - [ ] On iPhone, the app added to the home screen can turn notifications on (iOS 16.4+); in Safari it says why not.
 - [ ] Phone: the morning brief appears at the set time with the server off; the evening review's "Move to tomorrow" works.
+
+## Notebook photo, widget, think-with-me (Milestone 9)
+
+Automated: `server/tests/test_photo.py` (vision not configured, read then plan then apply, bad uploads);
+`web/e2e/user.spec.ts` (photo → editable lines → apply; think conversation survives reload);
+Android `ServerTest.notebookPhotoIsShrunkAndRead`, `ServerTest.thinkWithMeKeepsTheConversation` (emulator).
+
+Manual (real phone, real vision model):
+- [ ] Photograph a handwritten Persian notebook page; the lines are right, the proposed tasks are sensible.
+- [ ] Add the "Today" widget; ticking a task there removes it and it syncs; + opens the add sheet; dark mode follows the phone.
+- [ ] Think with me: a longer chat answers in the chosen language and changes nothing unless asked.

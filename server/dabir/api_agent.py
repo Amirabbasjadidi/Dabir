@@ -67,6 +67,27 @@ async def transcribe(file: UploadFile = File(...), user=Depends(current_user), c
     return {"transcript": text}
 
 
+MAX_IMAGE = 8 * 1024 * 1024
+IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+@router.post("/api/agent/read-photo")
+async def read_photo(file: UploadFile = File(...), user=Depends(current_user), c: Ctx = Depends(ctx)):
+    """Notebook photo -> its lines, shown editable before planning (like a voice transcript)."""
+    if (file.content_type or "") not in IMAGE_TYPES:
+        raise ApiError(400, "invalid", field="file")
+    image = await file.read(MAX_IMAGE + 1)
+    if not image or len(image) > MAX_IMAGE:
+        raise ApiError(400, "invalid", field="file")
+    try:
+        text = await provider.read_image(c, image, file.content_type, lang=user["lang"], user_id=user["id"])
+    except provider.ProviderError as e:
+        code = "vision_unconfigured" if "vision not configured" in str(e) else \
+            "provider_unconfigured" if "not configured" in str(e) else "provider_error"
+        raise ApiError(503, code)
+    return {"transcript": text}
+
+
 class SpeechIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 

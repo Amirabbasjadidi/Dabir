@@ -1,4 +1,4 @@
-import { FileAudio, Mic, Send } from 'lucide-preact'
+import { Camera, FileAudio, Mic, Send } from 'lucide-preact'
 import { useRef, useState } from 'preact/hooks'
 import { api, ApiError } from '../api'
 import { digits } from '../i18n'
@@ -10,7 +10,7 @@ import { sync } from './local'
 export const canRecord = () => typeof window !== 'undefined' && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'
 
 interface Plan { plan_id: string; reply: string; actions: { summary: string }[]; conversation_id: string }
-type Busy = '' | 'recording' | 'transcribing' | 'thinking'
+type Busy = '' | 'recording' | 'transcribing' | 'reading' | 'thinking'
 
 let conversation: string | null = null
 
@@ -29,6 +29,19 @@ async function speak(text: string, lang: string) {
   } catch { /* no voice: the reply is on screen */ }
 }
 
+/** Phone photos are large; the handwriting reads fine at 1600 px, so send that as JPEG. */
+async function shrink(f: File): Promise<Blob> {
+  try {
+    const img = await createImageBitmap(f)
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(img.width * k)
+    canvas.height = Math.round(img.height * k)
+    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return await new Promise((ok) => canvas.toBlob((b) => ok(b ?? f), 'image/jpeg', 0.85))
+  } catch { return f } // an image the browser cannot decode goes as it is; the server checks its type
+}
+
 export function CommandBar({ speakReplies }: { speakReplies: boolean }) {
   const t = useT()
   const { lang } = useStore()
@@ -37,6 +50,8 @@ export function CommandBar({ speakReplies }: { speakReplies: boolean }) {
   const [proposal, setProposal] = useState<{ transcript: string; plan: Plan | null; selected: boolean[]; thinking: boolean; error: string } | null>(null)
   const rec = useRef<{ r: MediaRecorder; chunks: Blob[]; at: number } | null>(null)
   const file = useRef<HTMLInputElement>(null)
+  const photo = useRef<HTMLInputElement>(null)
+  const [source, setSource] = useState<'voice' | 'photo'>('voice')
   const recordable = canRecord()
 
   const undoable = (reply: string, batch: string | null) => {
@@ -58,10 +73,11 @@ export function CommandBar({ speakReplies }: { speakReplies: boolean }) {
     } catch (err) { fail(err) } finally { setBusy('') }
   }
 
-  const plan = async (transcript: string) => {
+  const plan = async (transcript: string, from: 'voice' | 'photo' = source) => {
+    setSource(from)
     setProposal({ transcript, plan: null, selected: [], thinking: true, error: '' })
     try {
-      const p: Plan = await api('/api/agent/plan', { body: { text: transcript, source: 'voice', conversation_id: conversation } })
+      const p: Plan = await api('/api/agent/plan', { body: { text: transcript, source: from, conversation_id: conversation } })
       conversation = p.conversation_id
       setProposal({ transcript, plan: p, selected: p.actions.map(() => true), thinking: false, error: '' })
       if (speakReplies && p.reply) speak(p.reply, lang)
@@ -77,7 +93,20 @@ export function CommandBar({ speakReplies }: { speakReplies: boolean }) {
       form.append('file', blob, name)
       const r = await api('/api/agent/transcribe', { form })
       setBusy('')
-      plan(r.transcript) // the transcript shows at once; the plan follows
+      plan(r.transcript, 'voice') // the transcript shows at once; the plan follows
+    } catch (err) { setBusy(''); fail(err) }
+  }
+
+  const readPhoto = async (f: File) => {
+    setBusy('reading')
+    try {
+      const form = new FormData()
+      const img = await shrink(f)
+      form.append('file', img, img.type === 'image/jpeg' ? 'page.jpg' : f.name)
+      const r = await api('/api/agent/read-photo', { form })
+      setBusy('')
+      if (!r.transcript.trim()) { toast(t('photoNothing')); return }
+      plan(r.transcript, 'photo')
     } catch (err) { setBusy(''); fail(err) }
   }
 
@@ -119,11 +148,16 @@ export function CommandBar({ speakReplies }: { speakReplies: boolean }) {
     } catch (err) { fail(err) }
   }
 
-  const status = { recording: t('listening'), transcribing: t('transcribing'), thinking: t('thinking'), '': '' }[busy]
+  const status = { recording: t('listening'), transcribing: t('transcribing'), reading: t('readingPhoto'), thinking: t('thinking'), '': '' }[busy]
   return (
     <div class="commandbar">
       {status && <p class="commandbar-status" role="status">{status}</p>}
       <form class="commandbar-row" onSubmit={send}>
+        <input ref={photo} type="file" accept="image/*" hidden data-testid="photo-file"
+          onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) readPhoto(f); e.currentTarget.value = '' }} />
+        <button type="button" class="round-btn ghost" aria-label={t('notebookPhoto')} title={t('notebookPhoto')} disabled={!!busy} onClick={() => photo.current?.click()}>
+          <Camera size={22} aria-hidden="true" />
+        </button>
         <input class="commandbar-input" value={text} onInput={(e) => setText(e.currentTarget.value)} disabled={!!busy}
           placeholder={t(recordable ? 'typeCommand' : 'typeCommandNoMic')} aria-label={t(recordable ? 'typeCommand' : 'typeCommandNoMic')} maxLength={4000} />
         {text.trim() ? (
@@ -149,7 +183,7 @@ export function CommandBar({ speakReplies }: { speakReplies: boolean }) {
         <Modal title={t('confirmTitle')} onClose={() => { speechSynthesis?.cancel?.(); setProposal(null) }}>
           <div class="editor">
             <Field label={t('transcript')}>
-              <textarea rows={2} value={proposal.transcript} onInput={(e) => setProposal({ ...proposal, transcript: e.currentTarget.value })} />
+              <textarea rows={source === 'photo' ? 5 : 2} value={proposal.transcript} onInput={(e) => setProposal({ ...proposal, transcript: e.currentTarget.value })} />
             </Field>
             {proposal.thinking && <p class="muted" role="status"><span class="spinner" aria-hidden="true" /> {t('thinking')}</p>}
             {proposal.error && <Notice kind="error">{proposal.error}</Notice>}

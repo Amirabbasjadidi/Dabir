@@ -13,6 +13,9 @@ import io.github.amirabbasjadidi.dabir.sync.Syncer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -42,6 +45,9 @@ class DabirApp : Application() {
         syncer = Syncer(api, repo, prefs)
         if (prefs.state.value.paired) SyncWorker.periodic(this)
         briefs.schedule()
+        // Keep the home-screen widget in step with every local change (and the language).
+        scope.launch { repo.tasks.drop(1).collect { io.github.amirabbasjadidi.dabir.widget.TodayWidget.refresh(this@DabirApp) } }
+        scope.launch { prefs.state.map { it.lang }.distinctUntilChanged().drop(1).collect { io.github.amirabbasjadidi.dabir.widget.TodayWidget.refresh(this@DabirApp) } }
     }
 
     /** Sync now in the app (fast) and leave a background job that retries when the network comes back. */

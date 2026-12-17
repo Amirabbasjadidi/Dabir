@@ -32,6 +32,27 @@ def _table_date(system: str, offset: int) -> str | None:
     return m.group(1) if m else None
 
 
+NOTEBOOK_DEFAULT = "خرید شیر\nزنگ به کیان فردا ساعت ۱۰"
+
+
+def read_notebook(messages: list) -> dict | None:
+    """Vision stand-in: a PNG's `dabir` text chunk is "what is written"; any other picture reads as NOTEBOOK_DEFAULT."""
+    content = messages[-1].get("content") if messages else None
+    if not isinstance(content, list) or not any(p.get("type") == "image_url" for p in content):
+        return None
+    if not any("notebook" in p.get("text", "") or "دفترچه" in p.get("text", "") for p in content if p.get("type") == "text"):
+        return None
+    import base64
+    import io
+    url = next(p["image_url"]["url"] for p in content if p.get("type") == "image_url")
+    try:
+        from PIL import Image
+        text = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).info.get("dabir")
+    except Exception:
+        text = None
+    return _say(text if text is not None else NOTEBOOK_DEFAULT)
+
+
 def rules(messages: list) -> dict:
     system = messages[0]["content"] if messages and messages[0]["role"] == "system" else ""
     fa = "دبیر" in system and "You are" not in system
@@ -124,7 +145,7 @@ def create_app() -> FastAPI:
             await asyncio.sleep(30)
         if "broken" in model:
             return JSONResponse({"error": {"message": "boom"}}, status_code=500)
-        msg = app.state.script.pop(0) if app.state.script else rules(body.get("messages", []))
+        msg = app.state.script.pop(0) if app.state.script else (read_notebook(body.get("messages", [])) or rules(body.get("messages", [])))
         return {"id": "mock", "object": "chat.completion", "model": model,
                 "choices": [{"index": 0, "message": msg, "finish_reason": "tool_calls" if msg.get("tool_calls") else "stop"}],
                 "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}}

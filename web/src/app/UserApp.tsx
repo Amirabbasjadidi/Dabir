@@ -1,4 +1,4 @@
-import { Bell, ChartColumn, CloudOff, Plus, RefreshCw, Repeat, Settings, Shield, Star, Sunset } from 'lucide-preact'
+import { Bell, ChartColumn, CloudOff, MessagesSquare, Plus, RefreshCw, Repeat, Settings, Shield, Star, Sunset } from 'lucide-preact'
 import { useEffect, useState } from 'preact/hooks'
 import { digits, formatDate } from '../i18n'
 import { addDays } from '../jalali'
@@ -7,6 +7,7 @@ import { useStore } from '../store'
 import { toast, useT } from '../ui'
 import { BriefCard, WeeklyReport } from './Briefs'
 import { CommandBar } from './CommandBar'
+import { ThinkPage } from './Think'
 import { addTask, editTask, openStore, removeTask, setDone, sync, syncSoon, undoLocal, useLocal, type Task, type Undo } from './local'
 import { SettingsPage } from './SettingsPage'
 import { TaskEditor } from './TaskEditor'
@@ -30,7 +31,7 @@ export function UserApp() {
     document.addEventListener('visibilitychange', again)
     return () => { clearInterval(id); removeEventListener('online', again); document.removeEventListener('visibilitychange', again) }
   }, [user!.id])
-  return path === '/settings' ? <SettingsPage /> : <Home />
+  return path === '/settings' ? <SettingsPage /> : path === '/think' ? <ThinkPage /> : <Home />
 }
 
 function SyncBadge() {
@@ -66,6 +67,7 @@ function Home() {
       <header class="topbar">
         <h1 class="topbar-title">{t('appName')}</h1>
         <SyncBadge />
+        <button class="icon-btn" aria-label={t('thinkWithMe')} title={t('thinkWithMe')} onClick={() => navigate('/think')}><MessagesSquare size={20} aria-hidden="true" /></button>
         <button class="icon-btn" aria-label={t('eveningReview')} title={t('eveningReview')} onClick={() => setBrief('evening')}><Sunset size={20} aria-hidden="true" /></button>
         <button class="icon-btn" aria-label={t('weeklyReport')} title={t('weeklyReport')} onClick={() => setReport(true)}><ChartColumn size={20} aria-hidden="true" /></button>
         {user?.is_admin && <button class="icon-btn" aria-label={t('toAdmin')} onClick={() => navigate('/admin')}><Shield size={20} aria-hidden="true" /></button>}

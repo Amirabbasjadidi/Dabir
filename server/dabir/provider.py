@@ -227,6 +227,29 @@ async def test_vision(c: Ctx, model: str) -> dict:
         return {"ok": False, "error": str(e)}
 
 
+READ_PROMPT = {
+    "fa": "این عکس یک صفحه از دفترچه یا یادداشت است. هر کار یا یادداشت را دقیقاً همان‌طور که نوشته شده، هر کدام در یک خط، "
+          "بنویس. چیزی اضافه یا تفسیر نکن. اگر متنی خوانا نیست، هیچ چیز ننویس.",
+    "en": "This photo is a notebook or note page. Write each task or note exactly as written, one per line. "
+          "Add or interpret nothing. If no text is readable, write nothing.",
+}
+
+
+async def read_image(c: Ctx, image: bytes, content_type: str, *, lang: str = "fa", user_id: int | None = None) -> str:
+    """Handwritten notebook page -> its lines as text (the vision model only reads; the agent plans afterwards)."""
+    import base64
+    cfg = load_config(c)
+    if not cfg.configured:
+        raise ProviderError("not configured")
+    if not cfg.vision_model:
+        raise ProviderError("vision not configured")
+    url = f"data:{content_type};base64,{base64.b64encode(image).decode()}"
+    messages = [{"role": "user", "content": [{"type": "text", "text": READ_PROMPT.get(lang, READ_PROMPT["en"])},
+                                             {"type": "image_url", "image_url": {"url": url}}]}]
+    msg = await _chat_once(c, cfg, cfg.vision_model, messages, None, cfg.timeout, user_id, "vision")
+    return (msg.get("content") or "").strip()
+
+
 def tool_calls(msg: dict) -> list[tuple[str, str, dict]]:
     """[(call id, name, arguments)] from an assistant message; bad JSON arguments become {}."""
     out = []
