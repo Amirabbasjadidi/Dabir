@@ -1,0 +1,34 @@
+/* Dabir design tokens (see DESIGN.md). Light is the default; dark via [data-theme=dark] or system. */
+:root {
+  --bg: #F7FAF9; --surface: #FFFFFF; --surface-2: #EEF4F2;
+  --text: #0F1F1C; --text-muted: #4B5B58; --border: #D5E0DD;
+  --primary: #0F766E; --on-primary: #FFFFFF; --primary-soft: #CCFBF1; --on-primary-soft: #134E4A;
+  --accent: #C2410C; --danger: #B91C1C; --success: #15803D; --warning: #A16207;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 8px; --radius: 12px; --radius-lg: 16px;
+  --tap: 48px;
+  --fs-caption: 13px; --fs-body: 16px; --fs-body-lg: 18px; --fs-title: 20px; --fs-headline: 24px; --fs-display: 30px;
+  --dur-fast: 150ms; --dur: 220ms;
+  --font-fa: "Vazirmatn", "Inter", system-ui, sans-serif;
+  --font-en: "Inter", "Vazirmatn", system-ui, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0B1513; --surface: #12201D; --surface-2: #1A2C28;
+  --text: #E6F0EE; --text-muted: #9FB3AE; --border: #2A3D39;
+  --primary: #2DD4BF; --on-primary: #042F2E; --primary-soft: #134E4A; --on-primary-soft: #CCFBF1;
+  --accent: #FB923C; --danger: #F87171; --success: #4ADE80; --warning: #FACC15;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B1513; --surface: #12201D; --surface-2: #1A2C28;
+    --text: #E6F0EE; --text-muted: #9FB3AE; --border: #2A3D39;
+    --primary: #2DD4BF; --on-primary: #042F2E; --primary-soft: #134E4A; --on-primary-soft: #CCFBF1;
+    --accent: #FB923C; --danger: #F87171; --success: #4ADE80; --warning: #FACC15;
+    color-scheme: dark;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; }
+}

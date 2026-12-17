@@ -1,0 +1,59 @@
+# Every pull request and push to main: server, web and Android tests and builds, with coverage.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: server } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12' }
+      - run: pip install -e '.[test]'
+      - name: Tests with coverage
+        run: |
+          python -m pytest --cov=dabir --cov-report=term --cov-report=xml | tee pytest.out
+          echo "### Server coverage" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^TOTAL' pytest.out >> "$GITHUB_STEP_SUMMARY" || true
+
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '24', cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - name: Unit tests with coverage
+        run: |
+          npx vitest run --coverage | tee vitest.out
+          echo "### Web coverage" >> "$GITHUB_STEP_SUMMARY"
+          grep -A5 'Coverage summary' vitest.out >> "$GITHUB_STEP_SUMMARY" || true
+      - run: npm run build
+
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Android SDK pieces
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+      - name: Unit tests and builds
+        run: ./gradlew testDebugUnitTest assembleDebug assembleRelease
