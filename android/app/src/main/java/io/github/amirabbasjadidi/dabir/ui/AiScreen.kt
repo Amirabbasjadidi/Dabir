@@ -190,10 +190,9 @@ fun VoiceSection(app: DabirApp) {
         }
         else -> Notice(stringResource(R.string.voice_missing)) {
             Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                    OutlinedButton(onClick = { install { app.piper.download({ progress = it }) } }) { Text(stringResource(R.string.voice_download)) }
-                    TextButton(onClick = { pick.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text(stringResource(R.string.voice_import)) }
-                }
+                // Stacked: the download label is long, and side by side it squeezes the other button.
+                OutlinedButton(onClick = { install { app.piper.download({ progress = it }) } }) { Text(stringResource(R.string.voice_download)) }
+                TextButton(onClick = { pick.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text(stringResource(R.string.voice_import)) }
                 failed?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         }
