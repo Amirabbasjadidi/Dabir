@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, api_agent, i18n, tasks, users, voice
+from . import __version__, api_agent, briefs, i18n, tasks, users, voice
 from .core import ApiError, Config, error_response, open_ctx, request_lang
 
 
@@ -20,6 +20,7 @@ def create_app(data_dir: Path | str | None = None, config: Config | None = None)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     config = config or Config.from_env(data_dir)
     c = open_ctx(config)
+    briefs.install(c)
     users.bootstrap_admin(c)
 
     @asynccontextmanager
@@ -51,6 +52,7 @@ def create_app(data_dir: Path | str | None = None, config: Config | None = None)
     app.include_router(tasks.router)
     app.include_router(api_agent.router)
     app.include_router(voice.router)
+    app.include_router(briefs.router)
 
     if config.web_dir and (config.web_dir / "index.html").exists():
         web = config.web_dir

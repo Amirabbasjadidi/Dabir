@@ -55,4 +55,15 @@ class ReminderTest {
         Thread.sleep(1000)
         assertEquals(0, nm.activeNotifications.count { it.id == task.id.hashCode() })
     }
+
+    @Test fun eveningReviewNotifiesAndMovesLeftToTomorrow() = runBlocking {
+        val today = java.time.LocalDate.now()
+        val task = app.repo.add(TaskDraft("Evening ${System.nanoTime()}", dueDate = today.toString()))
+        app.briefs.show("evening")
+        assertTrue("brief posted", waitFor(5_000) { nm.activeNotifications.any { it.id == io.github.amirabbasjadidi.dabir.reminders.Briefs.NOTIFICATION_ID } })
+        // The notification's "Move to tomorrow" button.
+        context.sendBroadcast(android.content.Intent(context, io.github.amirabbasjadidi.dabir.reminders.BriefReceiver::class.java)
+            .setAction(io.github.amirabbasjadidi.dabir.reminders.Briefs.ACTION_MOVE))
+        assertTrue("moved", waitFor(5_000) { runBlocking { app.repo.get(task.id)!!.dueDate } == today.plusDays(1).toString() })
+    }
 }

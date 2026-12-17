@@ -1,10 +1,11 @@
-import { Bell, CloudOff, Plus, RefreshCw, Repeat, Settings, Shield, Star } from 'lucide-preact'
+import { Bell, ChartColumn, CloudOff, Plus, RefreshCw, Repeat, Settings, Shield, Star, Sunset } from 'lucide-preact'
 import { useEffect, useState } from 'preact/hooks'
 import { digits, formatDate } from '../i18n'
 import { addDays } from '../jalali'
 import { navigate, usePath } from '../router'
 import { useStore } from '../store'
 import { toast, useT } from '../ui'
+import { BriefCard, WeeklyReport } from './Briefs'
 import { CommandBar } from './CommandBar'
 import { addTask, editTask, openStore, removeTask, setDone, sync, syncSoon, undoLocal, useLocal, type Task, type Undo } from './local'
 import { SettingsPage } from './SettingsPage'
@@ -48,6 +49,12 @@ function Home() {
   const { tasks, categories } = useLocal()
   const [view, setView] = useState<View>('today')
   const [editing, setEditing] = useState<Task | 'new' | null>(null)
+  // A notification opens /?brief=morning|evening; the top bar opens the evening review and the weekly report.
+  const [brief, setBrief] = useState<'morning' | 'evening' | null>(() => {
+    const b = new URLSearchParams(location.search).get('brief')
+    return b === 'morning' || b === 'evening' ? b : null
+  })
+  const [report, setReport] = useState(false)
   const today = localToday()
   const visible = VIEWS.filter((v) => ['today', 'tomorrow', 'someday'].includes(v) || filterView(tasks, v, today).length > 0)
   const list = filterView(tasks, view, today)
@@ -59,6 +66,8 @@ function Home() {
       <header class="topbar">
         <h1 class="topbar-title">{t('appName')}</h1>
         <SyncBadge />
+        <button class="icon-btn" aria-label={t('eveningReview')} title={t('eveningReview')} onClick={() => setBrief('evening')}><Sunset size={20} aria-hidden="true" /></button>
+        <button class="icon-btn" aria-label={t('weeklyReport')} title={t('weeklyReport')} onClick={() => setReport(true)}><ChartColumn size={20} aria-hidden="true" /></button>
         {user?.is_admin && <button class="icon-btn" aria-label={t('toAdmin')} onClick={() => navigate('/admin')}><Shield size={20} aria-hidden="true" /></button>}
         <button class="icon-btn" aria-label={t('settings')} onClick={() => navigate('/settings')}><Settings size={20} aria-hidden="true" /></button>
       </header>
@@ -101,6 +110,8 @@ function Home() {
       </main>
       <button class="fab" aria-label={t('newTask')} onClick={() => setEditing('new')}><Plus size={24} aria-hidden="true" /></button>
       <CommandBar speakReplies={speakPref()} />
+      {brief && <BriefCard kind={brief} onClose={() => { setBrief(null); history.replaceState(null, '', '/') }} />}
+      {report && <WeeklyReport onClose={() => setReport(false)} />}
       {editing && (
         <TaskEditor
           task={editing === 'new' ? null : editing}

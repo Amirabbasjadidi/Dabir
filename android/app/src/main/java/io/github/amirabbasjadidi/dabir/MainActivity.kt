@@ -22,6 +22,6 @@ class MainActivity : ComponentActivity() {
         val app = DabirApp.get(this)
         // A language change re-creates the activity so every string, dialog and the layout direction follow it.
         lifecycleScope.launch { app.prefs.state.distinctUntilChangedBy { it.lang }.drop(1).collect { recreate() } }
-        setContent { DabirRoot(app, intent?.getStringExtra("task_id")) }
+        setContent { DabirRoot(app, intent?.getStringExtra("task_id"), intent?.getStringExtra("kind")) }
     }
 }

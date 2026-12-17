@@ -36,6 +36,7 @@
         </activity>
 
         <receiver android:name=".reminders.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".reminders.BriefReceiver" android:exported="false" />
         <receiver android:name=".reminders.RescheduleReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

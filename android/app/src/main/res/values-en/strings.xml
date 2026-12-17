@@ -146,4 +146,20 @@
     <string name="pick_time">Pick a time</string>
     <string name="clear">Clear</string>
     <string name="device_revoked">The server disconnected this phone. Connect again.</string>
+    <string name="brief_morning_title">Good morning</string>
+    <string name="brief_nothing">Nothing is planned for today.</string>
+    <string name="brief_today">%1$s today: %2$s.</string>
+    <string name="brief_overdue">%1$s overdue.</string>
+    <string name="brief_evening">%1$s left: %2$s. Move them to tomorrow?</string>
+    <string name="brief_more"> and %1$s more</string>
+    <string name="move_to_tomorrow">Move to tomorrow</string>
+    <string name="moved_tomorrow">%1$s moved to tomorrow.</string>
+    <string name="nothing_left">Nothing left. Good night!</string>
+    <string name="report_done">%1$s done</string>
+    <string name="report_created">%1$s added</string>
+    <string name="report_followups">%1$s open follow-ups</string>
+    <string name="report_overdue">Overdue</string>
+    <string name="report_by_category">By category</string>
+    <string name="report_day">%1$s: %2$s done</string>
+    <string name="brief_times">Times</string>
 </resources>
