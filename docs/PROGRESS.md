@@ -8,8 +8,8 @@ Read this first when resuming. Milestones from the build brief, one PR each.
 | 2 | Server: data model, auth, users, pairing | done (PR #2) |
 | 3 | Server: provider layer, agent, voice, evaluation set | done (PR #3); evals only run against the mock so far (no key during the build) |
 | 4 | Admin panel | done (PR #4) |
-| 5 | Android: offline tasks and reminders | in progress (branch `m5-android-offline`) |
-| 6 | Android: pairing, sync, chat, voice, TTS | not started |
+| 5 | Android: offline tasks and reminders | done (PR #5) |
+| 6 | Android: pairing, sync, chat, voice, TTS | in progress (branch `m6-android-pairing-sync`; Piper voice still to do) |
 | 7 | Web PWA for users | not started |
 | 8 | Follow-ups, briefs, reports, recurring, persistent reminders | not started |
 | 9 | Notebook photo, widget, think-with-me | not started |
@@ -29,4 +29,5 @@ Read this first when resuming. Milestones from the build brief, one PR each.
   (admin / AdminPass1234, sara / SaraPass1234).
 - Web e2e: `cd web && npx playwright test` (starts its own dev server on port 8123).
 - Emulator: AVD `Dabir_API36` (created for this project). `adb` screenshots via `adb exec-out screencap -p`.
-  Instrumented tests: `cd android && ./gradlew connectedDebugAndroidTest` (needs network once for the test runner).
+  Instrumented tests: `cd android && ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.dabirServer=http://10.0.2.2:8123`
+  with `python -m dabir.dev --reset --data web/e2e-data --port 8123 --mock-port 9123` running (ServerTest needs it).

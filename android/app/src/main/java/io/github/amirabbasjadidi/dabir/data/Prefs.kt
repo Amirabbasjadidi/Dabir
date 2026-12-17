@@ -14,7 +14,7 @@ class Prefs(context: Context) {
     data class State(
         val lang: String, val theme: ThemeMode, val calendar: CalendarKind, val server: String?, val paired: Boolean,
         val userName: String, val tone: String, val morning: String, val evening: String, val briefs: Boolean,
-        val vocabulary: List<String>,
+        val vocabulary: List<String>, val speak: Boolean,
     ) {
         val persian get() = lang == "fa"
     }
@@ -34,6 +34,7 @@ class Prefs(context: Context) {
         evening = sp.getString("evening", "21:00")!!,
         briefs = sp.getBoolean("briefs", true),
         vocabulary = sp.getString("vocabulary", "")!!.split('\n').filter { it.isNotBlank() },
+        speak = sp.getBoolean("speak", true),
     )
 
     private fun update(block: android.content.SharedPreferences.Editor.() -> Unit) {
@@ -44,6 +45,12 @@ class Prefs(context: Context) {
     fun setLang(lang: String) = update {
         putString("lang", lang)
         putString("calendar", (if (lang == "fa") CalendarKind.JALALI else CalendarKind.GREGORIAN).name)
+    }
+    fun setSpeak(on: Boolean) = update { putBoolean("speak", on) }
+    /** The profile kept on the server (after pairing). */
+    fun setFromServer(lang: String, theme: ThemeMode, calendar: CalendarKind, morning: String, evening: String) = update {
+        putString("lang", lang); putString("theme", theme.name); putString("calendar", calendar.name)
+        putString("morning", morning); putString("evening", evening)
     }
     fun setTheme(t: ThemeMode) = update { putString("theme", t.name) }
     fun setCalendar(c: CalendarKind) = update { putString("calendar", c.name) }

@@ -6,7 +6,18 @@ import android.content.res.Configuration
 import io.github.amirabbasjadidi.dabir.data.AppDatabase
 import io.github.amirabbasjadidi.dabir.data.Prefs
 import io.github.amirabbasjadidi.dabir.data.Repository
+import io.github.amirabbasjadidi.dabir.net.Api
 import io.github.amirabbasjadidi.dabir.reminders.Reminders
+import io.github.amirabbasjadidi.dabir.sync.SyncWorker
+import io.github.amirabbasjadidi.dabir.sync.Syncer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.util.Locale
 
 class DabirApp : Application() {
@@ -14,6 +25,9 @@ class DabirApp : Application() {
     lateinit var db: AppDatabase
     lateinit var reminders: Reminders
     lateinit var repo: Repository
+    lateinit var api: Api
+    lateinit var syncer: Syncer
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
@@ -22,6 +36,30 @@ class DabirApp : Application() {
         reminders = Reminders(this)
         repo = Repository(db, reminders)
         reminders.createChannels()
+        api = Api({ prefs.state.value.server }, { prefs.token }, { prefs.state.value.lang })
+        syncer = Syncer(api, repo, prefs)
+        if (prefs.state.value.paired) SyncWorker.periodic(this)
+    }
+
+    /** Sync now in the app (fast) and leave a background job that retries when the network comes back. */
+    fun syncSoon() {
+        if (!prefs.state.value.paired) return
+        scope.launch { if (!syncer.run()) SyncWorker.soon(this@DabirApp) }
+    }
+
+    /** The server keeps the profile too (language and vocabulary go into the agent's prompt). */
+    fun pushProfile() {
+        val p = prefs.state.value
+        if (!p.paired) return
+        scope.launch {
+            runCatching {
+                api.patch("/api/me", buildJsonObject {
+                    put("lang", p.lang); put("theme", p.theme.name.lowercase()); put("calendar", p.calendar.name.lowercase())
+                    put("tone", p.tone); put("morning_time", p.morning); put("evening_time", p.evening)
+                    putJsonArray("vocabulary") { p.vocabulary.forEach { add(JsonPrimitive(it)) } }
+                })
+            }
+        }
     }
 
     companion object {
