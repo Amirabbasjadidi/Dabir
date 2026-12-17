@@ -4,8 +4,8 @@ Read this first when resuming. Milestones from the build brief, one PR each.
 
 | # | Milestone | State |
 |---|---|---|
-| 1 | Scaffold, CI, design system | in progress (branch `m1-scaffold`) |
-| 2 | Server: data model, auth, users, pairing | not started |
+| 1 | Scaffold, CI, design system | done (PR #1) |
+| 2 | Server: data model, auth, users, pairing | in progress (branch `m2-server-core`) |
 | 3 | Server: provider layer, agent, voice, evaluation set | not started |
 | 4 | Admin panel | not started |
 | 5 | Android: offline tasks and reminders | not started |
