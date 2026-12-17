@@ -81,3 +81,21 @@ def test_category_sync(client, admin):
     cid = str(uuid.uuid4())
     out = sync(client, admin, [change(cid, {"name": "باشگاه"}, entity="category")])
     assert any(c["name"] == "باشگاه" for c in out["categories"])
+
+
+def test_recurring_completed_offline_with_client_next(client, admin):
+    tid, nid = str(uuid.uuid4()), str(uuid.uuid4())
+    sync(client, admin, [change(tid, {"title": "ورزش", "due_date": "2026-12-17", "recurrence": {"freq": "daily"}})])
+    out = sync(client, admin, [
+        change(tid, {"done_at": "2026-12-17T08:00:00Z", "_next_created": True}),
+        change(nid, {"title": "ورزش", "due_date": "2026-12-18", "recurrence": {"freq": "daily"}}),
+    ])
+    titles = [t for t in out["tasks"] if t["title"] == "ورزش" and not t["deleted_at"]]
+    assert len(titles) == 2  # the original (done) and the client's next one, no server-made duplicate
+
+
+def test_recurring_completed_without_client_next_gets_server_next(client, admin):
+    tid = str(uuid.uuid4())
+    sync(client, admin, [change(tid, {"title": "ورزش", "due_date": "2026-12-17", "recurrence": {"freq": "daily"}})])
+    out = sync(client, admin, [change(tid, {"done_at": "2026-12-17T08:00:00Z"})])
+    assert len([t for t in out["tasks"] if t["title"] == "ورزش"]) == 2

@@ -38,3 +38,16 @@ Decisions made while building Dabir without the owner available. Newest last. Ea
     app; Android speaks on the device.
 18. **The evaluation set is reported, not enforced, in CI**: a weaker model answer is not a code regression.
     Its checks are themselves tested with scripted ideal and wrong answers.
+19. **One icon set everywhere: Lucide.** Android vector drawables are generated from the same Lucide SVGs the web
+    uses (`tools/lucide_to_vector.py`); direction-bearing icons are auto-mirrored in RTL.
+20. **The in-app language is applied in `attachBaseContext`** and a change re-creates the activity, so strings,
+    dialogs, pickers and the layout direction always agree. Notifications use the same localized context.
+21. **Android date picker is our own month grid** (Jalali months, weeks from Saturday; Gregorian weeks from Monday),
+    because Material's picker is Gregorian only. The time picker is Material's typed `TimeInput` (24-hour).
+22. **Reminders:** exact alarms via `USE_EXACT_ALARM` (Android 13+, granted at install for reminder apps) and
+    `SCHEDULE_EXACT_ALARM` on 12/12L, with an inexact fallback when denied. Missed reminders up to 12 hours old
+    show once after a reboot; persistent reminders repeat every 10 minutes until done; Snooze = 10 minutes.
+23. **Completing a recurring task on the phone creates the next occurrence on the phone** (so its reminder works
+    offline) and tells the server with `_next_created`, which then does not create another one.
+24. **Before pairing the phone works alone**; categories appear after pairing (they come from the server), so no
+    duplicate default categories are created.
