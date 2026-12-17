@@ -33,7 +33,8 @@ def main() -> None:
     mock = uvicorn.Server(uvicorn.Config(mock_provider.create_app(), host="127.0.0.1", port=args.mock_port, log_level="warning"))
     threading.Thread(target=mock.run, daemon=True).start()
 
-    app = create_app(config=Config(data_dir=Path(args.data), mode=args.mode, web_dir=Path(args.web)))
+    app = create_app(config=Config(data_dir=Path(args.data), mode=args.mode, web_dir=Path(args.web),
+                                    rate_limit_scale=20))  # test suites sign in many times a minute
     c = app.state.ctx
     with c.lock:
         c.conn.execute("UPDATE users SET password_hash = ?, must_change_password = 0 WHERE username = 'admin'",

@@ -30,6 +30,7 @@ class Config:
     public_url: str = ""  # e.g. http://dabir.lan or https://dabir.example.com; used in pairing links
     trust_proxy: bool = True  # take the client IP from X-Forwarded-For when the peer is local (Caddy)
     web_dir: Path | None = None
+    rate_limit_scale: int = 1  # only the dev/test harness (python -m dabir.dev) raises it; never set in production
 
     @classmethod
     def from_env(cls, data_dir: Path | str | None = None) -> "Config":
@@ -66,8 +67,9 @@ class Ctx:
 
     def __post_init__(self):
         strict = self.config.public
-        self.login_limiter = security.RateLimiter(5 if strict else 10, 60)
-        self.pair_limiter = security.RateLimiter(5 if strict else 10, 60)
+        k = self.config.rate_limit_scale
+        self.login_limiter = security.RateLimiter((5 if strict else 10) * k, 60)
+        self.pair_limiter = security.RateLimiter((5 if strict else 10) * k, 60)
         # Public mode locks an account for 15 minutes after 10 failures.
         self.failed_logins = security.RateLimiter(10, 15 * 60)
 

@@ -70,3 +70,15 @@ Decisions made while building Dabir without the owner available. Newest last. Ea
     CC0 Persian voices (docs/VOICE.md). The 67 MB voice is served by the Dabir server and downloaded once by the
     app, so the APK stays small and phones never need GitHub. The AAR is downloaded at build time with a pinned
     SHA-256 (it is not on Maven Central) and not committed.
+31. **The web app keeps its own offline copy in localStorage** (per user, removed on sign-out so a shared browser
+    keeps nothing) and syncs with the same `/api/sync` protocol as Android. localStorage is enough for a personal
+    task list and needs no library; IndexedDB can replace it if lists grow past a few MB.
+32. **Plain HTTP (LAN mode) degrades instead of failing:** browsers give no microphone and no service worker
+    without a secure context, so the command bar offers "send an audio file" (recorded with the phone's recorder)
+    with an explanation, and the page works only while open. Everything else (lists, edits, typed commands,
+    offline queue) works the same. On HTTPS the app is an installable PWA with an offline shell.
+33. **Web Push and server-sent reminders are part of Milestone 8** (they need the server scheduler that also sends
+    the morning brief); until then the web app shows tasks and reminders only while it is open.
+34. **The dev/test harness (`python -m dabir.dev`) raises the login and pairing rate limits 20×** through
+    `Config.rate_limit_scale`, because browser and emulator suites sign in many times a minute. Production
+    never sets it; the limits themselves are tested in `server/tests/test_auth.py`.

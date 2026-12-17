@@ -1,9 +1,9 @@
 import { ArrowLeft, ArrowRight, Bot, ChartColumn, LogOut, Server, Users } from 'lucide-preact'
 import { useState } from 'preact/hooks'
-import { api } from '../api'
+import { signOut } from '../app/SettingsPage'
 import { LangThemeBar } from '../pages/Prefs'
 import { navigate } from '../router'
-import { setState, useStore } from '../store'
+import { useStore } from '../store'
 import { useT } from '../ui'
 import { ProviderTab } from './Provider'
 import { ServerTab } from './ServerTab'
@@ -29,10 +29,7 @@ export function Admin() {
         <button class="icon-btn" aria-label={t('backToApp')} onClick={() => navigate('/')}><Back size={20} aria-hidden="true" /></button>
         <h1 class="topbar-title">{t('admin')}</h1>
         <LangThemeBar />
-        <button class="icon-btn" aria-label={t('signOut')} onClick={async () => {
-          await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
-          setState({ token: null, user: null })
-        }}><LogOut size={20} aria-hidden="true" /></button>
+        <button class="icon-btn" aria-label={t('signOut')} onClick={signOut}><LogOut size={20} aria-hidden="true" /></button>
       </header>
       <nav class="tabs" role="tablist">
         {TABS.map(({ id, icon: Icon, label }) => (

@@ -15,9 +15,11 @@ function locale(lang: Lang, cal: Calendar): string {
 export function formatDate(iso: string, lang: Lang, cal: Calendar, withWeekday = false): string {
   const [y, m, d] = iso.split('-').map(Number)
   const date = new Date(Date.UTC(y, m - 1, d, 12))
-  return new Intl.DateTimeFormat(locale(lang, cal), {
-    timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric', ...(withWeekday ? { weekday: 'long' } : {}),
-  }).format(date)
+  const text = new Intl.DateTimeFormat(locale(lang, cal), { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
+  if (!withWeekday) return text
+  // Intl puts the Persian weekday after the year ("۱۴۰۵ آذر ۲۷, جمعه"); spell it out in reading order instead.
+  const weekday = new Intl.DateTimeFormat(locale(lang, cal), { timeZone: 'UTC', weekday: 'long' }).format(date)
+  return lang === 'fa' ? `${weekday} ${text}` : `${weekday}, ${text}`
 }
 
 export function digits(s: string | number, lang: Lang): string {
