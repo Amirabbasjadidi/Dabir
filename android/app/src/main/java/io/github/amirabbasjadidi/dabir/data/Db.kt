@@ -6,15 +6,16 @@ import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
-/** A task as the server knows it (docs/SYNC.md). Dates are local ISO strings, stamps are UTC ISO. */
+/** A task. Dates are local ISO strings, stamps are UTC ISO. (`rev` is unused since the scope change.) */
 @Entity(tableName = "tasks", indices = [Index("dueDate")])
 data class TaskEntity(
     @PrimaryKey val id: String,
@@ -47,28 +48,30 @@ data class CategoryEntity(
     val rev: Long = 0,
 )
 
-/** A local change waiting to be sent (fields = JSON patch). */
-@Entity(tableName = "outbox")
-data class OutboxEntity(
-    @PrimaryKey val changeId: String,
-    val entity: String,
-    val entityId: String,
-    val op: String,
-    val fields: String,
-    val baseRev: Long?,
-    val updatedAt: String,
-    val seq: Long = System.nanoTime(),
+/** An agent conversation: the OpenAI-format messages as JSON (docs/DECISIONS.md 45). */
+@Entity(tableName = "conversations")
+data class ConversationEntity(
+    @PrimaryKey val id: String,
+    val mode: String,
+    val messages: String,
+    val updatedAt: Long = System.currentTimeMillis(),
 )
 
-/** A finished agent reply kept for the chat screen (local history only). */
-@Entity(tableName = "messages")
-data class MessageEntity(
+/** One AI call (docs/DECISIONS.md 46). */
+@Entity(tableName = "usage", indices = [Index("at")])
+data class UsageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val mode: String,
-    val role: String,
-    val text: String,
+    val kind: String,
+    val model: String,
+    val ok: Boolean,
+    val ms: Long,
+    val promptTokens: Int,
+    val completionTokens: Int,
+    val error: String?,
     val at: Long = System.currentTimeMillis(),
 )
+
+data class UsageSummary(val model: String, val calls: Int, val failed: Int, val promptTokens: Long, val completionTokens: Long)
 
 @Dao
 interface TaskDao {
@@ -96,44 +99,53 @@ interface TaskDao {
     @Upsert
     suspend fun upsertCategories(categories: List<CategoryEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun enqueue(change: OutboxEntity)
+    @Query("SELECT COUNT(*) FROM categories")
+    suspend fun anyCategory(): Int
 
-    @Query("SELECT * FROM outbox ORDER BY seq LIMIT :limit")
-    suspend fun outbox(limit: Int = 500): List<OutboxEntity>
+    @Query("SELECT * FROM conversations WHERE id = :id")
+    suspend fun conversation(id: String): ConversationEntity?
 
-    @Query("SELECT COUNT(*) FROM outbox")
-    fun observeOutboxCount(): Flow<Int>
+    @Upsert
+    suspend fun saveConversation(c: ConversationEntity)
 
-    @Query("DELETE FROM outbox WHERE changeId IN (:ids)")
-    suspend fun ack(ids: List<String>)
-
-    @Query("SELECT * FROM messages WHERE mode = :mode ORDER BY at DESC LIMIT 100")
-    fun observeMessages(mode: String): Flow<List<MessageEntity>>
+    @Query("DELETE FROM conversations WHERE updatedAt < :before")
+    suspend fun pruneConversations(before: Long)
 
     @Insert
-    suspend fun addMessage(m: MessageEntity)
+    suspend fun addUsage(u: UsageEntity)
 
-    @Query("DELETE FROM messages WHERE mode = :mode")
-    suspend fun clearMessages(mode: String)
+    @Query("SELECT model, COUNT(*) AS calls, SUM(CASE WHEN ok THEN 0 ELSE 1 END) AS failed, SUM(promptTokens) AS promptTokens, " +
+        "SUM(completionTokens) AS completionTokens FROM usage WHERE at >= :since GROUP BY model ORDER BY calls DESC")
+    fun observeUsage(since: Long): Flow<List<UsageSummary>>
+
+    @Query("DELETE FROM usage WHERE at < :before")
+    suspend fun pruneUsage(before: Long)
 
     @Query("DELETE FROM tasks")
     suspend fun clearTasks()
 
     @Query("DELETE FROM categories")
     suspend fun clearCategories()
-
-    @Query("DELETE FROM outbox")
-    suspend fun clearOutbox()
 }
 
-@Database(entities = [TaskEntity::class, CategoryEntity::class, OutboxEntity::class, MessageEntity::class], version = 1, exportSchema = false)
+@Database(entities = [TaskEntity::class, CategoryEntity::class, ConversationEntity::class, UsageEntity::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tasks(): TaskDao
 
     companion object {
         fun build(context: Context, inMemory: Boolean = false): AppDatabase =
             (if (inMemory) Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            else Room.databaseBuilder(context, AppDatabase::class.java, "dabir.db")).build()
+            else Room.databaseBuilder(context, AppDatabase::class.java, "dabir.db").addMigrations(MIGRATION_1_2)).build()
+
+        /** The scope change: sync outbox and server chat copies go; conversations and the usage log come. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS outbox")
+                db.execSQL("DROP TABLE IF EXISTS messages")
+                db.execSQL("CREATE TABLE IF NOT EXISTS conversations (id TEXT NOT NULL PRIMARY KEY, mode TEXT NOT NULL, messages TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, model TEXT NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, promptTokens INTEGER NOT NULL, completionTokens INTEGER NOT NULL, error TEXT, at INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_usage_at ON usage (at)")
+            }
+        }
     }
 }

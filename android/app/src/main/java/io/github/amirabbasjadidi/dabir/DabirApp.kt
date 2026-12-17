@@ -3,13 +3,20 @@ package io.github.amirabbasjadidi.dabir
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
+import io.github.amirabbasjadidi.dabir.agent.Agent
+import io.github.amirabbasjadidi.dabir.agent.Prompt
+import io.github.amirabbasjadidi.dabir.ai.AiSettings
+import io.github.amirabbasjadidi.dabir.ai.Provider
+import io.github.amirabbasjadidi.dabir.ai.SecretStore
 import io.github.amirabbasjadidi.dabir.data.AppDatabase
 import io.github.amirabbasjadidi.dabir.data.Prefs
 import io.github.amirabbasjadidi.dabir.data.Repository
-import io.github.amirabbasjadidi.dabir.net.Api
+import io.github.amirabbasjadidi.dabir.data.RoomConversations
+import io.github.amirabbasjadidi.dabir.data.RoomUsage
+import io.github.amirabbasjadidi.dabir.reminders.Briefs
 import io.github.amirabbasjadidi.dabir.reminders.Reminders
-import io.github.amirabbasjadidi.dabir.sync.SyncWorker
-import io.github.amirabbasjadidi.dabir.sync.Syncer
+import io.github.amirabbasjadidi.dabir.voice.Piper
+import io.github.amirabbasjadidi.dabir.widget.TodayWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,10 +24,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
+import java.time.ZoneId
 import java.util.Locale
 
 class DabirApp : Application() {
@@ -28,10 +32,12 @@ class DabirApp : Application() {
     lateinit var db: AppDatabase
     lateinit var reminders: Reminders
     lateinit var repo: Repository
-    lateinit var api: Api
-    lateinit var syncer: Syncer
-    val briefs by lazy { io.github.amirabbasjadidi.dabir.reminders.Briefs(this) }
-    val piper by lazy { io.github.amirabbasjadidi.dabir.voice.Piper(this) }
+    lateinit var secrets: SecretStore
+    lateinit var aiSettings: AiSettings
+    lateinit var ai: Provider
+    lateinit var agent: Agent
+    val briefs by lazy { Briefs(this) }
+    val piper by lazy { Piper(this) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
@@ -41,34 +47,17 @@ class DabirApp : Application() {
         reminders = Reminders(this)
         repo = Repository(db, reminders)
         reminders.createChannels()
-        api = Api({ prefs.state.value.server }, { prefs.token }, { prefs.state.value.lang })
-        syncer = Syncer(api, repo, prefs)
-        if (prefs.state.value.paired) SyncWorker.periodic(this)
+        secrets = SecretStore(this)
+        aiSettings = AiSettings(this)
+        ai = Provider({ aiSettings.state.value }, { secrets.apiKey() }, RoomUsage(db.tasks()))
+        agent = Agent(ai, repo, RoomConversations(db.tasks()),
+            profile = { prefs.state.value.let { Prompt.Profile(it.userName, it.lang, it.tone, it.vocabulary, ZoneId.systemDefault().id) } },
+            thinkModel = { aiSettings.state.value.thinkModel }, morningTime = { prefs.state.value.morning })
+        scope.launch { repo.seedCategories(listOf("کارخونه", "ماهگون", "شخصی")) }
         briefs.schedule()
         // Keep the home-screen widget in step with every local change (and the language).
-        scope.launch { repo.tasks.drop(1).collect { io.github.amirabbasjadidi.dabir.widget.TodayWidget.refresh(this@DabirApp) } }
-        scope.launch { prefs.state.map { it.lang }.distinctUntilChanged().drop(1).collect { io.github.amirabbasjadidi.dabir.widget.TodayWidget.refresh(this@DabirApp) } }
-    }
-
-    /** Sync now in the app (fast) and leave a background job that retries when the network comes back. */
-    fun syncSoon() {
-        if (!prefs.state.value.paired) return
-        scope.launch { if (!syncer.run()) SyncWorker.soon(this@DabirApp) }
-    }
-
-    /** The server keeps the profile too (language and vocabulary go into the agent's prompt). */
-    fun pushProfile() {
-        val p = prefs.state.value
-        if (!p.paired) return
-        scope.launch {
-            runCatching {
-                api.patch("/api/me", buildJsonObject {
-                    put("lang", p.lang); put("theme", p.theme.name.lowercase()); put("calendar", p.calendar.name.lowercase())
-                    put("tone", p.tone); put("morning_time", p.morning); put("evening_time", p.evening)
-                    putJsonArray("vocabulary") { p.vocabulary.forEach { add(JsonPrimitive(it)) } }
-                })
-            }
-        }
+        scope.launch { repo.tasks.drop(1).collect { TodayWidget.refresh(this@DabirApp) } }
+        scope.launch { prefs.state.map { it.lang }.distinctUntilChanged().drop(1).collect { TodayWidget.refresh(this@DabirApp) } }
     }
 
     companion object {

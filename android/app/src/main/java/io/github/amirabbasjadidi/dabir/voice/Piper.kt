@@ -8,19 +8,29 @@ import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
-import io.github.amirabbasjadidi.dabir.net.Api
+import android.net.Uri
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
+import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 /**
- * The Persian Piper voice, run on the phone by sherpa-onnx (docs/VOICE.md). The voice files (about 70 MB) are
- * downloaded once from the Dabir server and kept in the app's private storage.
+ * The Persian Piper voice, run on the phone by sherpa-onnx (docs/VOICE.md). The voice files (about 67 MB) are
+ * downloaded once from this project's GitHub release (checked against a pinned SHA-256), or imported from a zip the
+ * user picked, and kept in the app's private storage.
  */
-class Piper(context: Context) {
+class Piper(private val context: Context) {
+    companion object {
+        const val URL = "https://github.com/Amirabbasjadidi/Dabir/releases/download/voice-fa-1/dabir-voice-fa-ganji_adabi.zip"
+        const val SHA256 = "d7f5290c266610d23d257ad2b4292b5b3f4b277734e4b4a89e78ca888e099a56"
+    }
+
     private val root = File(context.filesDir, "voice")
     private val dir = File(root, "current")
     private val lock = Mutex()
@@ -31,10 +41,40 @@ class Piper(context: Context) {
 
     private fun model() = dir.listFiles { f -> f.name.endsWith(".onnx") }?.firstOrNull()
 
-    /** Downloads and unpacks the server's voice. [progress] gets a fraction 0..1. Throws on failure. */
-    suspend fun install(api: Api, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+    /** Downloads the voice zip and installs it. [progress] gets a fraction 0..1. Throws on failure or a wrong hash. */
+    suspend fun download(progress: (Float) -> Unit, url: String = URL, sha256: String? = SHA256) = withContext(Dispatchers.IO) {
         val zip = File(root, "voice.zip").apply { parentFile!!.mkdirs() }
-        api.download("/api/voice/download", zip) { done, total -> if (total > 0) progress(done.toFloat() / total) }
+        OkHttpClient().newCall(Request.Builder().url(url).build()).execute().use { r ->
+            check(r.isSuccessful) { "HTTP ${r.code}" }
+            val total = r.body.contentLength()
+            r.body.byteStream().use { input -> zip.outputStream().use { out -> copy(input, out::write) { if (total > 0) progress(it.toFloat() / total) } } }
+        }
+        try { installZip(zip, sha256) } finally { zip.delete() }
+    }
+
+    /** Installs a voice zip the user picked (no hash: any Piper voice with the same layout works). */
+    suspend fun import(uri: Uri) = withContext(Dispatchers.IO) {
+        val zip = File(root, "voice.zip").apply { parentFile!!.mkdirs() }
+        (context.contentResolver.openInputStream(uri) ?: error("cannot open file")).use { input -> zip.outputStream().use { input.copyTo(it) } }
+        try { installZip(zip, null) } finally { zip.delete() }
+    }
+
+    private inline fun copy(input: InputStream, write: (ByteArray, Int, Int) -> Unit, report: (Long) -> Unit) {
+        val buf = ByteArray(64 * 1024)
+        var done = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            write(buf, 0, n); done += n; report(done)
+        }
+    }
+
+    private suspend fun installZip(zip: File, sha256: String?) {
+        if (sha256 != null) {
+            val md = MessageDigest.getInstance("SHA-256")
+            zip.inputStream().use { i -> copy(i, { b, o, n -> md.update(b, o, n) }) {} }
+            check(md.digest().joinToString("") { "%02x".format(it) } == sha256) { "voice file is damaged (checksum)" }
+        }
         val tmp = File(root, "unpack").apply { deleteRecursively(); mkdirs() }
         ZipInputStream(zip.inputStream().buffered()).use { z ->
             while (true) {
@@ -44,12 +84,14 @@ class Piper(context: Context) {
                 if (e.isDirectory) out.mkdirs() else { out.parentFile!!.mkdirs(); out.outputStream().use { z.copyTo(it) } }
             }
         }
-        zip.delete()
+        // A zip with one top folder (as made by hand) is fine too.
+        val top = tmp.listFiles()?.singleOrNull()?.takeIf { it.isDirectory && !File(tmp, "tokens.txt").exists() } ?: tmp
         lock.withLock {
             engine?.release(); engine = null
             dir.deleteRecursively()
-            check(tmp.renameTo(dir))
+            check(top.renameTo(dir))
         }
+        tmp.deleteRecursively()
         check(installed) { "voice files incomplete" }
     }
 

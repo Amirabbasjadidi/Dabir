@@ -1,4 +1,4 @@
-# Every pull request and push to main: server, web and Android tests and builds, with coverage.
+# Every pull request and push to main: Android unit tests (with the evaluation set), builds, and emulator tests.
 name: CI
 
 on:
@@ -14,54 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  server:
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: server } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: '3.12' }
-      - run: pip install -e '.[test]'
-      - name: Tests with coverage
-        run: |
-          python -m pytest --cov=dabir --cov-report=term --cov-report=xml | tee pytest.out
-          echo "### Server coverage" >> "$GITHUB_STEP_SUMMARY"
-          grep -E '^TOTAL' pytest.out >> "$GITHUB_STEP_SUMMARY" || true
-
-  web:
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: web } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: '24', cache: npm, cache-dependency-path: web/package-lock.json }
-      - run: npm ci
-      - name: Unit tests with coverage
-        run: |
-          npx vitest run --coverage | tee vitest.out
-          echo "### Web coverage" >> "$GITHUB_STEP_SUMMARY"
-          grep -A5 'Coverage summary' vitest.out >> "$GITHUB_STEP_SUMMARY" || true
-      - run: npm run build
-
-  e2e-web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: '3.12' }
-      - uses: actions/setup-node@v7
-        with: { node-version: '24', cache: npm, cache-dependency-path: web/package-lock.json }
-      - run: pip install -e server
-      - working-directory: web
-        run: |
-          npm ci
-          npm run build
-          npx playwright install --with-deps chromium
-          npx playwright test
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with: { name: playwright-traces, path: web/test-results, retention-days: 7 }
-
   android:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: android } }
@@ -74,28 +26,18 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+      # The evaluation set runs here against the mock; with the AVALAI_API_KEY secret it runs against the real API
+      # and fails on any failed case (docs/TESTING.md).
       - name: Unit tests and builds
+        env:
+          AVALAI_API_KEY: ${{ secrets.AVALAI_API_KEY }}
         run: ./gradlew testDebugUnitTest assembleDebug assembleRelease
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: eval-report, path: android/app/build/reports/evals.md, if-no-files-found: ignore }
 
-  # The agent against the real provider. Runs only when the AVALAI_API_KEY secret exists; model quality is
-  # reported, not enforced (a weaker answer from the model is not a code failure).
-  evals:
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: server } }
-    env:
-      AVALAI_API_KEY: ${{ secrets.AVALAI_API_KEY }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: '3.12' }
-      - name: Evaluation set
-        run: |
-          if [ -z "$AVALAI_API_KEY" ]; then echo "No AVALAI_API_KEY secret: skipped." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
-          pip install -e . > /dev/null
-          python -m dabir.evals --out evals.md || true
-          cat evals.md >> "$GITHUB_STEP_SUMMARY"
-
-  # Instrumented tests on an emulator: reminders through AlarmManager, notifications, (later) pairing and sync.
+  # Reminders, the Keystore key, the Room migration and the agent end to end, on an emulator. The AI is a
+  # MockWebServer inside the test (no network, no key).
   e2e-android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -104,17 +46,6 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
-      - uses: actions/setup-python@v7
-        with: { python-version: '3.12' }
-      - name: Start a Dabir server with the mock AI provider
-        run: |
-          pip install -e server
-          nohup python -m dabir.dev --reset --data "$RUNNER_TEMP/dabir-data" --port 8123 --mock-port 9123 --web "$RUNNER_TEMP/no-web" > "$RUNNER_TEMP/dabir.log" 2>&1 &
-          for i in $(seq 30); do curl -sf localhost:8123/api/health && break; sleep 1; done
-          # The Persian voice, as the installer puts it on a real server (docs/VOICE.md).
-          mkdir -p "$RUNNER_TEMP/dabir-data/voices"
-          curl -sfL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fa_IR-ganji_adabi-medium.tar.bz2 \
-            | tar xj -C "$RUNNER_TEMP/dabir-data/voices"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -131,5 +62,4 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           working-directory: android
-          # 10.0.2.2 is the host as seen from the emulator.
-          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.dabirServer=http://10.0.2.2:8123
+          script: ./gradlew connectedDebugAndroidTest

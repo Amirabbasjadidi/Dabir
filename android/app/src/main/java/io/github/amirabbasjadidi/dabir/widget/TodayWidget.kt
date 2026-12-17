@@ -81,7 +81,6 @@ class TodayWidget : AppWidgetProvider() {
             try {
                 app.reminders.cancel(id)
                 app.repo.complete(id)
-                app.syncSoon()
                 refresh(context)
             } finally {
                 result.finish()

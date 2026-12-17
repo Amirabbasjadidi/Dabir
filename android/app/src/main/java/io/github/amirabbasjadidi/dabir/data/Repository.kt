@@ -3,14 +3,6 @@ package io.github.amirabbasjadidi.dabir.data
 import io.github.amirabbasjadidi.dabir.core.Recurrence
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -30,7 +22,7 @@ fun parseStamp(s: String): Instant = Instant.parse(s)
 fun remindAtFor(date: String?, time: String?, zone: ZoneId = ZoneId.systemDefault()): String? =
     if (date == null || time == null) null else stamp(LocalDateTime.of(LocalDate.parse(date), LocalTime.parse(time)).atZone(zone).toInstant())
 
-/** What the editor produces. */
+/** What the editor (or the agent) produces. [remindAtOverride] replaces the default "at the due time" reminder. */
 data class TaskDraft(
     val title: String,
     val kind: String = "task",
@@ -43,104 +35,80 @@ data class TaskDraft(
     val important: Boolean = false,
     val persistent: Boolean = false,
     val recurrence: Recurrence? = null,
+    val remindAtOverride: String? = null,
 )
 
-/** Server field names ↔ entity. */
-private fun TaskEntity.fields(): Map<String, JsonElement> = mapOf(
-    "kind" to JsonPrimitive(kind), "title" to JsonPrimitive(title), "notes" to JsonPrimitive(notes),
-    "person" to JsonPrimitive(person), "category_id" to (categoryId?.let(::JsonPrimitive) ?: JsonNull),
-    "due_date" to (dueDate?.let(::JsonPrimitive) ?: JsonNull), "due_time" to (dueTime?.let(::JsonPrimitive) ?: JsonNull),
-    "remind_at" to (remindAt?.let(::JsonPrimitive) ?: JsonNull), "important" to JsonPrimitive(important),
-    "persistent" to JsonPrimitive(persistent),
-    "recurrence" to (recurrence?.let { json.parseToJsonElement(it) } ?: JsonNull),
-    "done_at" to (doneAt?.let(::JsonPrimitive) ?: JsonNull),
-)
-
-private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
-
-fun taskFromServer(o: JsonObject) = TaskEntity(
-    id = o.str("id")!!, kind = o.str("kind") ?: "task", title = o.str("title") ?: "", notes = o.str("notes") ?: "",
-    person = o.str("person") ?: "", categoryId = o.str("category_id"), dueDate = o.str("due_date"), dueTime = o.str("due_time"),
-    remindAt = o.str("remind_at"), important = o["important"]?.jsonPrimitive?.booleanOrNull ?: false,
-    persistent = o["persistent"]?.jsonPrimitive?.booleanOrNull ?: false,
-    recurrence = o["recurrence"]?.takeIf { it !is JsonNull }?.toString(), doneAt = o.str("done_at"),
-    createdAt = o.str("created_at") ?: nowStamp(), updatedAt = o.str("updated_at") ?: nowStamp(),
-    deletedAt = o.str("deleted_at"), rev = o["rev"]?.jsonPrimitive?.longOrNull ?: 0,
-)
-
-fun categoryFromServer(o: JsonObject) = CategoryEntity(
-    id = o.str("id")!!, name = o.str("name") ?: "", color = o.str("color") ?: "",
-    position = o.str("position")?.toIntOrNull() ?: 0, updatedAt = o.str("updated_at") ?: nowStamp(),
-    deletedAt = o.str("deleted_at"), rev = o["rev"]?.jsonPrimitive?.longOrNull ?: 0,
-)
+fun TaskEntity.toDraft() = TaskDraft(title, kind, notes, person, categoryId, dueDate, dueTime, remindAt != null, important, persistent,
+    recurrence?.let { json.decodeFromString(Recurrence.serializer(), it) },
+    remindAtOverride = remindAt?.takeIf { it != remindAtFor(dueDate, dueTime) })
 
 /** Callback so the repository can (re)schedule reminders without depending on Android classes. */
 fun interface ReminderSink {
     fun onTaskChanged(task: TaskEntity)
 }
 
-/**
- * Local-first task store: every change is written to Room at once, queued in the outbox for sync, and passed to
- * the reminder scheduler. Works with the server off.
- */
-class Repository(private val db: AppDatabase, private val reminders: ReminderSink) {
+/** Snapshot-based undo of a local action: restore the old rows, delete rows the action created. */
+data class Undo(val restore: List<TaskEntity> = emptyList(), val created: List<String> = emptyList(),
+                val createdCategories: List<String> = emptyList()) {
+    /** Two undos in one: the first snapshot of a row wins (it is the state before both). */
+    operator fun plus(o: Undo) = Undo(restore + o.restore.filter { r -> restore.none { it.id == r.id } }, created + o.created,
+        createdCategories + o.createdCategories)
+    val isEmpty get() = restore.isEmpty() && created.isEmpty() && createdCategories.isEmpty()
+}
+
+/** What the agent needs from the task store (the Room repository on the phone, a fake in JVM tests). */
+interface TaskStore {
+    suspend fun all(): List<TaskEntity>
+    suspend fun get(id: String): TaskEntity?
+    suspend fun categories(): List<CategoryEntity>
+    suspend fun add(d: TaskDraft): TaskEntity
+    suspend fun edit(id: String, d: TaskDraft): TaskEntity?
+    suspend fun complete(id: String, today: LocalDate = LocalDate.now()): Undo?
+    suspend fun delete(id: String): Undo?
+    suspend fun addCategory(name: String): CategoryEntity
+    suspend fun undo(u: Undo)
+}
+
+/** The task store: every change goes to Room at once and to the reminder scheduler. Fully offline. */
+class Repository(private val db: AppDatabase, private val reminders: ReminderSink) : TaskStore {
     private val dao = db.tasks()
     val tasks: Flow<List<TaskEntity>> = dao.observeAll()
     val categories: Flow<List<CategoryEntity>> = dao.observeCategories()
-    val pending: Flow<Int> = dao.observeOutboxCount()
 
-    suspend fun get(id: String) = dao.get(id)
+    override suspend fun get(id: String) = dao.get(id)
+    override suspend fun all() = dao.all()
+    override suspend fun categories() = dao.categories()
+    suspend fun allOpen() = dao.all().filter { it.doneAt == null }
 
-    private suspend fun save(before: TaskEntity?, after: TaskEntity, op: String = "upsert") {
+    private suspend fun save(after: TaskEntity) {
         dao.upsert(after)
-        val patch = if (before == null || op == "delete") after.fields() else after.fields().filter { (k, v) -> before.fields()[k] != v }
-        dao.enqueue(OutboxEntity(UUID.randomUUID().toString(), "task", after.id, op, JsonObject(patch).toString(),
-            before?.rev?.takeIf { it > 0 }, after.updatedAt))
         reminders.onTaskChanged(after)
     }
 
-    suspend fun add(d: TaskDraft): TaskEntity {
-        val now = nowStamp()
-        val t = TaskEntity(
-            id = UUID.randomUUID().toString(), kind = d.kind, title = d.title.trim(), notes = d.notes, person = d.person,
-            categoryId = d.categoryId, dueDate = d.dueDate, dueTime = d.dueTime,
-            remindAt = if (d.remind) remindAtFor(d.dueDate, d.dueTime) else null, important = d.important, persistent = d.persistent,
-            recurrence = d.recurrence?.let { json.encodeToString(Recurrence.serializer(), it) }, createdAt = now, updatedAt = now,
-        )
-        save(null, t)
-        return t
-    }
+    private fun entity(d: TaskDraft, id: String, createdAt: String) = TaskEntity(
+        id = id, kind = d.kind, title = d.title.trim(), notes = d.notes, person = d.person, categoryId = d.categoryId,
+        dueDate = d.dueDate, dueTime = d.dueTime,
+        remindAt = d.remindAtOverride ?: if (d.remind) remindAtFor(d.dueDate, d.dueTime) else null,
+        important = d.important, persistent = d.persistent,
+        recurrence = d.recurrence?.let { json.encodeToString(Recurrence.serializer(), it) }, createdAt = createdAt, updatedAt = nowStamp(),
+    )
 
-    suspend fun edit(id: String, d: TaskDraft): TaskEntity? {
+    override suspend fun add(d: TaskDraft): TaskEntity = entity(d, UUID.randomUUID().toString(), nowStamp()).also { save(it) }
+
+    override suspend fun edit(id: String, d: TaskDraft): TaskEntity? {
         val before = dao.get(id) ?: return null
-        val after = before.copy(
-            title = d.title.trim(), kind = d.kind, notes = d.notes, person = d.person, categoryId = d.categoryId,
-            dueDate = d.dueDate, dueTime = d.dueTime, remindAt = if (d.remind) remindAtFor(d.dueDate, d.dueTime) else null,
-            important = d.important, persistent = d.persistent,
-            recurrence = d.recurrence?.let { json.encodeToString(Recurrence.serializer(), it) }, updatedAt = nowStamp(),
-        )
-        save(before, after)
-        return after
+        return entity(d, id, before.createdAt).copy(doneAt = before.doneAt).also { save(it) }
     }
 
-    /** Marks done. A recurring task gets its next occurrence here (so reminders keep working offline). */
-    suspend fun complete(id: String, today: LocalDate = LocalDate.now()): Undo? {
+    /** Marks done. A recurring task gets its next occurrence. */
+    override suspend fun complete(id: String, today: LocalDate): Undo? {
         val before = dao.get(id) ?: return null
         if (before.doneAt != null) return null
         val now = nowStamp()
-        val after = before.copy(doneAt = now, updatedAt = now)
-        val rec = before.recurrence?.let { json.decodeFromString(Recurrence.serializer(), it) }
-        if (rec == null) {
-            save(before, after)
-            return Undo(listOf(before), emptyList())
-        }
-        dao.upsert(after)
-        val patch = JsonObject(mapOf("done_at" to JsonPrimitive(now), "_next_created" to JsonPrimitive(true)))
-        dao.enqueue(OutboxEntity(UUID.randomUUID().toString(), "task", id, "upsert", patch.toString(), before.rev.takeIf { it > 0 }, now))
-        reminders.onTaskChanged(after)
+        save(before.copy(doneAt = now, updatedAt = now))
+        val rec = before.recurrence?.let { json.decodeFromString(Recurrence.serializer(), it) } ?: return Undo(listOf(before))
         val nextDate = rec.nextAfter(before.dueDate?.let(LocalDate::parse) ?: today, today).toString()
-        val next = add(TaskDraft(before.title, before.kind, before.notes, before.person, before.categoryId, nextDate, before.dueTime,
-            before.remindAt != null, before.important, before.persistent, rec))
+        val next = add(before.toDraft().copy(dueDate = nextDate, remindAtOverride = null))
         return Undo(listOf(before), listOf(next.id))
     }
 
@@ -149,65 +117,49 @@ class Repository(private val db: AppDatabase, private val reminders: ReminderSin
         val before = ids.mapNotNull { dao.get(it) }.filter { it.doneAt == null && it.deletedAt == null }
         for (t in before) {
             val d = date.toString()
-            save(t, t.copy(dueDate = d, remindAt = if (t.remindAt != null) remindAtFor(d, t.dueTime) ?: t.remindAt else null, updatedAt = nowStamp()))
+            save(t.copy(dueDate = d, remindAt = if (t.remindAt != null) remindAtFor(d, t.dueTime) ?: t.remindAt else null, updatedAt = nowStamp()))
         }
-        return Undo(before, emptyList())
+        return Undo(before)
     }
 
     suspend fun uncomplete(id: String) {
         val before = dao.get(id) ?: return
-        save(before, before.copy(doneAt = null, updatedAt = nowStamp()))
+        save(before.copy(doneAt = null, updatedAt = nowStamp()))
     }
 
-    suspend fun delete(id: String): Undo? {
+    override suspend fun delete(id: String): Undo? {
         val before = dao.get(id) ?: return null
         val now = nowStamp()
-        save(before, before.copy(deletedAt = now, updatedAt = now), op = "delete")
-        return Undo(listOf(before), emptyList())
+        save(before.copy(deletedAt = now, updatedAt = now))
+        return Undo(listOf(before))
     }
 
-    /** Snapshot-based undo of a local action: restore the old rows, delete rows the action created. */
-    data class Undo(val restore: List<TaskEntity>, val created: List<String>)
+    override suspend fun addCategory(name: String): CategoryEntity {
+        val c = CategoryEntity(UUID.randomUUID().toString(), name.trim().take(64), position = dao.categories().size, updatedAt = nowStamp())
+        dao.upsertCategories(listOf(c))
+        return c
+    }
 
-    suspend fun undo(u: Undo) {
+    suspend fun renameCategory(id: String, name: String) {
+        dao.categories().firstOrNull { it.id == id }?.let { dao.upsertCategories(listOf(it.copy(name = name.trim().take(64), updatedAt = nowStamp()))) }
+    }
+
+    suspend fun deleteCategory(id: String) {
+        dao.categories().firstOrNull { it.id == id }?.let { dao.upsertCategories(listOf(it.copy(deletedAt = nowStamp()))) }
+    }
+
+    /** First run: the default categories from the brief. */
+    suspend fun seedCategories(names: List<String>) {
+        if (dao.anyCategory() == 0) names.forEach { addCategory(it) }
+    }
+
+    override suspend fun undo(u: Undo) {
         u.created.forEach { delete(it) }
-        for (old in u.restore) {
-            val current = dao.get(old.id) ?: continue
-            if (current.deletedAt != null) {
-                // Deletes win on the server, so an undone delete comes back as a new task with the same content.
-                add(TaskDraft(old.title, old.kind, old.notes, old.person, old.categoryId, old.dueDate, old.dueTime, old.remindAt != null,
-                    old.important, old.persistent, old.recurrence?.let { json.decodeFromString(Recurrence.serializer(), it) }))
-            } else {
-                save(current, old.copy(updatedAt = nowStamp(), rev = current.rev))
-            }
-        }
+        u.createdCategories.forEach { deleteCategory(it) }
+        u.restore.forEach { save(it.copy(updatedAt = nowStamp())) } // also brings back a deleted row
     }
-
-    /** Applies the server's rows (sync answer, agent results). Local rows with queued changes keep their local state. */
-    suspend fun applyServer(tasks: List<JsonObject>, categories: List<JsonObject>) {
-        val pendingIds = dao.outbox().map { it.entityId }.toSet()
-        val rows = tasks.map(::taskFromServer)
-        for (r in rows) {
-            val local = dao.get(r.id)
-            if (r.id in pendingIds && local != null) {
-                dao.upsert(local.copy(rev = maxOf(local.rev, r.rev)))
-            } else {
-                dao.upsert(r)
-                reminders.onTaskChanged(r)
-            }
-        }
-        dao.upsertCategories(categories.map(::categoryFromServer))
-    }
-
-    suspend fun outbox() = dao.outbox()
-    suspend fun ack(ids: List<String>) = dao.ack(ids)
-    suspend fun allOpen() = dao.all().filter { it.doneAt == null }
 
     suspend fun wipe() {
-        dao.clearOutbox(); dao.clearTasks(); dao.clearCategories()
-    }
-
-    companion object {
-        fun parseObjects(arr: List<JsonElement>) = arr.map { it.jsonObject }
+        dao.clearTasks(); dao.clearCategories()
     }
 }

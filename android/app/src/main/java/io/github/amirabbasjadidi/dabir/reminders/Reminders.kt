@@ -162,7 +162,6 @@ class ReminderReceiver : BroadcastReceiver() {
                     Reminders.ACTION_DONE -> {
                         app.reminders.cancel(id)
                         app.repo.complete(id)
-                        app.syncSoon()
                     }
                     Reminders.ACTION_SNOOZE -> {
                         NotificationManagerCompat.from(context).cancel(id.hashCode())

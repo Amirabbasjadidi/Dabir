@@ -75,20 +75,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.core.content.ContextCompat
 import io.github.amirabbasjadidi.dabir.DabirApp
 import io.github.amirabbasjadidi.dabir.R
-import io.github.amirabbasjadidi.dabir.net.ApiException
+import io.github.amirabbasjadidi.dabir.ai.ProviderException
+import io.github.amirabbasjadidi.dabir.data.Undo
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
 import io.github.amirabbasjadidi.dabir.voice.Recorder
 import io.github.amirabbasjadidi.dabir.voice.Speaker
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 
 private enum class Busy { NONE, RECORDING, TRANSCRIBING, READING, THINKING }
 
@@ -125,11 +117,9 @@ internal fun shrinkPhoto(context: Context, uri: Uri): File {
     return out
 }
 
-private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
-
 /**
  * The command bar at the bottom of the home screen: type a command (applied at once, with Undo), or hold the
- * microphone to speak (transcript shown at once, then a confirmation card). Needs the server.
+ * microphone to speak (transcript shown at once, then a confirmation card). Needs the AI key.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,19 +132,16 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
     var conversation by remember { mutableStateOf<String?>(null) }
     var proposal by remember { mutableStateOf<Proposal?>(null) }
     val recorder = remember { Recorder(context) }
-    val speaker = remember { Speaker(context, app.api, app.piper) }
+    val speaker = remember { Speaker(context, app.piper) }
     DisposableEffect(Unit) { onDispose { speaker.stop(); recorder.stop() } }
     val res = remember(p.lang) { context }
-    fun err(e: ApiException) = if (e.status == 0) res.getString(R.string.error_network) else (e.message ?: e.code)
+    val configured by app.secrets.keySet.collectAsStateWithLifecycleCompat()
+    fun err(e: Throwable) = res.aiError(e)
 
-    suspend fun undoable(reply: String, batch: String?) {
-        app.syncSoon()
-        val r = snackbar.showSnackbar(reply, actionLabel = if (batch != null) res.getString(R.string.undo) else null,
-            withDismissAction = true, duration = if (batch != null) SnackbarDuration.Long else SnackbarDuration.Long)
-        if (r == SnackbarResult.ActionPerformed && batch != null) {
-            runCatching { app.api.post("/api/undo", buildJsonObject { put("batch_id", batch) }) }
-            app.syncSoon()
-        }
+    suspend fun undoable(reply: String, undo: Undo?) {
+        val r = snackbar.showSnackbar(reply, actionLabel = if (undo != null) res.getString(R.string.undo) else null,
+            withDismissAction = true, duration = SnackbarDuration.Long)
+        if (r == SnackbarResult.ActionPerformed && undo != null) app.repo.undo(undo)
     }
 
     fun send() {
@@ -163,14 +150,12 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         busy = Busy.THINKING
         scope.launch {
             try {
-                val r = app.api.post("/api/agent/message", buildJsonObject {
-                    put("text", t); put("conversation_id", conversation?.let(::JsonPrimitive) ?: JsonNull)
-                })
+                val r = app.agent.run(t, "apply", conversation)
                 text = ""
-                conversation = r.str("conversation_id")
+                conversation = r.conversationId
                 busy = Busy.NONE
-                undoable(r.str("reply") ?: "", r.str("batch_id"))
-            } catch (e: ApiException) {
+                undoable(r.reply, r.undo)
+            } catch (e: ProviderException) {
                 busy = Busy.NONE
                 snackbar.showSnackbar(err(e), withDismissAction = true)
             }
@@ -181,16 +166,13 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         pr.thinking = true; pr.error = null; pr.actions.clear(); pr.planId = null
         scope.launch {
             try {
-                val r = app.api.post("/api/agent/plan", buildJsonObject {
-                    put("text", pr.transcript); put("source", pr.source)
-                    put("conversation_id", conversation?.let(::JsonPrimitive) ?: JsonNull)
-                })
-                conversation = r.str("conversation_id")
-                pr.planId = r.str("plan_id")
-                pr.reply = r.str("reply") ?: ""
-                (r["actions"] as? JsonArray)?.forEach { pr.actions.add((it.jsonObject.str("summary") ?: "") to true) }
+                val r = app.agent.run(pr.transcript, "plan", conversation)
+                conversation = r.conversationId
+                pr.planId = r.planId
+                pr.reply = r.reply
+                r.actions.forEach { pr.actions.add(it.summary to true) }
                 if (p.speak && pr.reply.isNotEmpty()) speaker.speak(pr.reply, p.lang)
-            } catch (e: ApiException) {
+            } catch (e: ProviderException) {
                 pr.error = err(e)
             }
             pr.thinking = false
@@ -203,12 +185,13 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         busy = Busy.TRANSCRIBING
         scope.launch {
             try {
-                val r = app.api.upload("/api/agent/transcribe", file, "audio/mp4")
+                val audio = withContext(Dispatchers.IO) { file.readBytes().also { file.delete() } }
+                val transcript = app.ai.transcribe(audio, "voice.m4a", "audio/mp4", p.lang, p.vocabulary.joinToString("، "))
                 busy = Busy.NONE
-                val pr = Proposal(r.str("transcript") ?: "")
+                val pr = Proposal(transcript)
                 proposal = pr // the transcript shows at once; the plan follows
                 plan(pr)
-            } catch (e: ApiException) {
+            } catch (e: ProviderException) {
                 busy = Busy.NONE
                 snackbar.showSnackbar(err(e), withDismissAction = true)
             }
@@ -226,14 +209,13 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         scope.launch {
             try {
                 val jpeg = withContext(Dispatchers.IO) { shrinkPhoto(context, uri) }
-                val r = try { app.api.upload("/api/agent/read-photo", jpeg, "image/jpeg") } finally { jpeg.delete() }
+                val lines = try { app.ai.readImage(withContext(Dispatchers.IO) { jpeg.readBytes() }, p.lang) } finally { jpeg.delete() }
                 busy = Busy.NONE
-                val lines = r.str("transcript").orEmpty()
                 if (lines.isBlank()) { snackbar.showSnackbar(res.getString(R.string.photo_nothing), withDismissAction = true); return@launch }
                 val pr = Proposal(lines, "photo")
                 proposal = pr
                 plan(pr)
-            } catch (e: ApiException) {
+            } catch (e: ProviderException) {
                 busy = Busy.NONE
                 snackbar.showSnackbar(err(e), withDismissAction = true)
             } catch (e: java.io.IOException) {
@@ -267,7 +249,7 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.space3, vertical = Dimens.space2),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
             Box {
-                IconButton(onClick = { photoMenu = true }, enabled = p.paired && busy == Busy.NONE, modifier = Modifier.size(Dimens.tap)) {
+                IconButton(onClick = { photoMenu = true }, enabled = configured && busy == Busy.NONE, modifier = Modifier.size(Dimens.tap)) {
                     Ic(R.drawable.ic_camera, stringResource(R.string.notebook_photo))
                 }
                 DropdownMenu(photoMenu, { photoMenu = false }) {
@@ -285,8 +267,8 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
             }
             OutlinedTextField(
                 text, { text = it }, Modifier.weight(1f).heightIn(min = Dimens.tap),
-                placeholder = { Text(stringResource(if (p.paired) R.string.type_command else R.string.needs_server)) },
-                enabled = p.paired && busy == Busy.NONE, maxLines = 4, shape = RoundedCornerShape(24.dpx),
+                placeholder = { Text(stringResource(if (configured) R.string.type_command else R.string.needs_ai_key)) },
+                enabled = configured && busy == Busy.NONE, maxLines = 4, shape = RoundedCornerShape(24.dpx),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
             )
             if (text.isNotBlank()) {
@@ -306,8 +288,8 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
                             // Screen readers cannot hold: a tap starts, the next tap sends.
                             onClick { if (recording) stopRecording() else if (hasMic()) startRecording(); true }
                         }
-                        .pointerInput(p.paired) {
-                            if (!p.paired) return@pointerInput
+                        .pointerInput(configured) {
+                            if (!configured) return@pointerInput
                             detectTapGestures(onPress = {
                                 if (!hasMic()) { micPermission.launch(Manifest.permission.RECORD_AUDIO); return@detectTapGestures }
                                 if (busy == Busy.RECORDING) { stopRecording(); return@detectTapGestures } // second tap of tap-to-talk
@@ -357,16 +339,8 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
                         val id = pr.planId ?: return@Button
                         proposal = null
                         scope.launch {
-                            try {
-                                val r = app.api.post("/api/agent/apply", buildJsonObject {
-                                    put("plan_id", id); put("selected", JsonArray(selected.map(::JsonPrimitive)))
-                                })
-                                val n = r["applied"]!!.jsonArray.size
-                                undoable(res.getString(R.string.applied, io.github.amirabbasjadidi.dabir.core.Dates.digits(n.toString(), p.persian)),
-                                    r.str("batch_id"))
-                            } catch (e: ApiException) {
-                                snackbar.showSnackbar(err(e), withDismissAction = true)
-                            }
+                            val (applied, undo) = app.agent.apply(id, selected.toSet())
+                            undoable(res.getString(R.string.applied, io.github.amirabbasjadidi.dabir.core.Dates.digits(applied.size.toString(), p.persian)), undo)
                         }
                     }, enabled = !pr.thinking && pr.planId != null && selected.isNotEmpty()) { Text(stringResource(R.string.apply)) }
                     TextButton(onClick = { speaker.stop(); proposal = null }) { Text(stringResource(R.string.cancel)) }

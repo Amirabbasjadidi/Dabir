@@ -127,7 +127,6 @@ class BriefReceiver : BroadcastReceiver() {
                     Briefs.ACTION_MOVE -> {
                         NotificationManagerCompat.from(context).cancel(Briefs.NOTIFICATION_ID)
                         app.briefs.moveLeftToTomorrow()
-                        app.syncSoon()
                     }
                 }
             } finally {

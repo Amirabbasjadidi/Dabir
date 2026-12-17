@@ -47,16 +47,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import io.github.amirabbasjadidi.dabir.DabirApp
 import io.github.amirabbasjadidi.dabir.R
-import io.github.amirabbasjadidi.dabir.net.ApiException
+import io.github.amirabbasjadidi.dabir.ai.ProviderException
+import io.github.amirabbasjadidi.dabir.data.RoomConversations
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
+import kotlinx.serialization.json.contentOrNull
 
 private data class Line(val mine: Boolean, val text: String)
 
@@ -74,19 +70,16 @@ fun ThinkScreen(onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
-    val network = stringResource(R.string.error_network)
     val undoLabel = stringResource(R.string.undo)
 
     LaunchedEffect(Unit) {
         val id = conv ?: return@LaunchedEffect
-        try {
-            app.api.get("/api/agent/conversations/$id")["messages"]!!.jsonArray.map { it.jsonObject }.forEach {
-                val role = it["role"]!!.jsonPrimitive.content
-                val content = (it["content"] as? JsonPrimitive)?.takeIf { p -> p !is JsonNull }?.content
-                if (!content.isNullOrBlank() && (role == "user" || role == "assistant")) lines.add(Line(role == "user", content))
-            }
-        } catch (e: ApiException) {
-            if (e.status == 404) { conv = null; store.edit { remove("conversation") } } // expired: start fresh
+        val history = RoomConversations(app.db.tasks()).load(id, 0)
+        if (history == null) { conv = null; store.edit { remove("conversation") }; return@LaunchedEffect }
+        history.forEach {
+            val role = (it["role"] as? JsonPrimitive)?.contentOrNull
+            val content = (it["content"] as? JsonPrimitive)?.contentOrNull
+            if (!content.isNullOrBlank() && (role == "user" || role == "assistant")) lines.add(Line(role == "user", content))
         }
     }
     LaunchedEffect(lines.size, busy) { if (lines.isNotEmpty()) list.animateScrollToItem(lines.size - 1 + if (busy) 1 else 0) }
@@ -97,26 +90,19 @@ fun ThinkScreen(onBack: () -> Unit) {
         lines.add(Line(true, q)); text = ""; busy = true; error = null
         scope.launch {
             try {
-                val r = app.api.post("/api/agent/message", buildJsonObject {
-                    put("text", q); put("mode", "think"); put("conversation_id", conv?.let(::JsonPrimitive) ?: JsonNull)
-                })
-                conv = r["conversation_id"]!!.jsonPrimitive.content
+                val r = app.agent.run(q, "think", conv)
+                conv = r.conversationId
                 store.edit { putString("conversation", conv) }
-                lines.add(Line(false, r["reply"]!!.jsonPrimitive.content))
+                lines.add(Line(false, r.reply))
                 busy = false
-                val actions = r["actions"]!!.jsonArray
-                val batch = (r["batch_id"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
-                if (actions.isNotEmpty() && batch != null) {
-                    app.syncSoon()
-                    val summary = actions.joinToString("، ") { it.jsonObject["summary"]?.jsonPrimitive?.content.orEmpty() }
-                    if (snackbar.showSnackbar(summary, undoLabel, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
-                        runCatching { app.api.post("/api/undo", buildJsonObject { put("batch_id", batch) }) }
-                        app.syncSoon()
-                    }
+                val undo = r.undo
+                if (r.actions.isNotEmpty() && undo != null) {
+                    val summary = r.actions.joinToString("، ") { it.summary }
+                    if (snackbar.showSnackbar(summary, undoLabel, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) app.repo.undo(undo)
                 }
-            } catch (e: ApiException) {
+            } catch (e: ProviderException) {
                 busy = false
-                error = if (e.status == 0) network else e.message
+                error = context.aiError(e)
                 lines.removeAt(lines.lastIndex); text = q
             }
         }

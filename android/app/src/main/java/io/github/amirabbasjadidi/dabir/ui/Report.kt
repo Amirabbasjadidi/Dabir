@@ -37,46 +37,31 @@ import io.github.amirabbasjadidi.dabir.DabirApp
 import io.github.amirabbasjadidi.dabir.R
 import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.data.Repository
-import io.github.amirabbasjadidi.dabir.net.ApiException
+import io.github.amirabbasjadidi.dabir.data.weeklyReport
 import io.github.amirabbasjadidi.dabir.reminders.briefContent
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Weekly report from the server: counts, a bar per day (with its number as text), categories, overdue. */
+/** Weekly report, computed on the phone: counts, a bar per day (with its number as text), categories, overdue. */
 @Composable
 fun ReportScreen(onBack: () -> Unit) {
     val app = DabirApp.get(LocalContext.current)
     val p by app.prefs.state.collectAsState()
-    var report by remember { mutableStateOf<JsonObject?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val network = stringResource(R.string.error_network)
-    val needsServer = stringResource(R.string.needs_server)
-    LaunchedEffect(Unit) {
-        if (!p.paired) { error = needsServer; return@LaunchedEffect }
-        try { report = app.api.get("/api/report/weekly") } catch (e: ApiException) { error = if (e.status == 0) network else e.message }
-    }
+    val tasks by app.repo.tasks.collectAsState(emptyList())
+    val categories by app.repo.categories.collectAsState(emptyList())
+    val r = remember(tasks, categories) { weeklyReport(tasks, categories, LocalDate.now()) }
     fun n(i: Int) = Dates.digits(i.toString(), p.persian)
     Screen(stringResource(R.string.weekly_report), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.space4), verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
-            error?.let { Notice(it) }
-            val r = report ?: return@Column
-            Text(stringResource(R.string.report_done, n(r["done_count"]!!.jsonPrimitive.int)), style = MaterialTheme.typography.headlineSmall,
+            Text(stringResource(R.string.report_done, n(r.doneCount)), style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.report_created, n(r["created_count"]!!.jsonPrimitive.int)) + " · " +
-                stringResource(R.string.report_followups, n(r["followups_open"]!!.jsonPrimitive.int)), style = MaterialTheme.typography.bodyMedium)
-            val days = r["per_day"]!!.jsonArray.map { it.jsonObject }
-            val max = maxOf(1, days.maxOf { it["done"]!!.jsonPrimitive.int })
+            Text(stringResource(R.string.report_created, n(r.createdCount)) + " · " +
+                stringResource(R.string.report_followups, n(r.followupsOpen)), style = MaterialTheme.typography.bodyMedium)
+            val max = maxOf(1, r.perDay.maxOf { it.second })
             Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                for (d in days) {
-                    val date = LocalDate.parse(d["date"]!!.jsonPrimitive.content)
-                    val done = d["done"]!!.jsonPrimitive.int
+                for ((date, done) in r.perDay) {
                     val label = stringResource(R.string.report_day, Dates.weekday(date, p.persian), n(done))
                     Column(Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics { contentDescription = label },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
@@ -88,16 +73,14 @@ fun ReportScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            val cats = r["by_category"]!!.jsonArray.map { it.jsonObject }
-            if (cats.isNotEmpty()) {
+            if (r.byCategory.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.report_by_category))
                 val none = stringResource(R.string.no_category)
-                cats.forEach { Text("${it["category"]?.jsonPrimitive?.content?.takeIf { s -> s != "null" } ?: none}: ${n(it["done"]!!.jsonPrimitive.int)}") }
+                r.byCategory.forEach { (name, count) -> Text("${name ?: none}: ${n(count)}") }
             }
-            val overdue = r["overdue"]!!.jsonArray.map { it.jsonObject["title"]!!.jsonPrimitive.content }
-            if (overdue.isNotEmpty()) {
+            if (r.overdue.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.report_overdue))
-                overdue.forEach { Text("• $it") }
+                r.overdue.forEach { Text("• $it") }
             }
         }
     }
@@ -105,7 +88,7 @@ fun ReportScreen(onBack: () -> Unit) {
 
 /** Evening review in the app: what is left today (and overdue), moved to tomorrow in one tap. Works offline. */
 @Composable
-fun EveningReviewDialog(app: DabirApp, onMoved: (Repository.Undo, Int) -> Unit, onDismiss: () -> Unit) {
+fun EveningReviewDialog(app: DabirApp, onMoved: (io.github.amirabbasjadidi.dabir.data.Undo, Int) -> Unit, onDismiss: () -> Unit) {
     val tasks by app.repo.tasks.collectAsState(emptyList())
     val left = briefContent(tasks, LocalDate.now()).left
     AlertDialog(
