@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain HTTP is needed for LAN mode (http://dabir.lan, http://192.168.x.x). The XML cannot express "private
+     addresses only", so the rule is enforced in code: net/Pairing.kt refuses http:// for any other host. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

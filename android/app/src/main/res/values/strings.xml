@@ -145,4 +145,5 @@
     <string name="pick_date">انتخاب تاریخ</string>
     <string name="pick_time">انتخاب ساعت</string>
     <string name="clear">پاک کردن</string>
+    <string name="device_revoked">این گوشی از طرف سرور قطع شده است. دوباره وصل شوید.</string>
 </resources>

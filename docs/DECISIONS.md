@@ -51,3 +51,18 @@ Decisions made while building Dabir without the owner available. Newest last. Ea
     offline) and tells the server with `_next_created`, which then does not create another one.
 24. **Before pairing the phone works alone**; categories appear after pairing (they come from the server), so no
     duplicate default categories are created.
+25. **Plain HTTP on Android is allowed by the network security config and restricted in code.** The XML cannot say
+    "private addresses only", so `net/Pairing.kt` refuses `http://` unless the host is a private IPv4/IPv6 literal,
+    `localhost`, or ends in `.lan`/`.local` (unit tested). The CGNAT range 100.64.0.0/10 counts as private because
+    VPNs such as Tailscale use it.
+26. **After pairing the phone takes the profile from the server** (language, theme, calendar, tone, vocabulary,
+    brief times); later changes on the phone are sent back with `PATCH /api/me`. Tasks made before pairing are
+    uploaded to the account on the first sync. Disconnecting first tries to send what is waiting, then clears the
+    phone's copy (the server keeps everything).
+27. **Sync on Android** runs in the app right after a change and, if that fails, as a WorkManager job that waits
+    for the network; another job runs every 30 minutes. A 401 means the device was revoked: the app says so and
+    offers to pair again instead of retrying.
+28. **The microphone button works by holding (push-to-talk) and by tapping** (tap to start, tap to send), because
+    screen-reader users cannot hold. Audio is AAC/MP4 at 16 kHz.
+29. **Spoken replies** use the phone's own voice when it has the language, otherwise the server's `/api/tts` when
+    the admin enabled it; on-device Piper is added separately (see the next decisions).

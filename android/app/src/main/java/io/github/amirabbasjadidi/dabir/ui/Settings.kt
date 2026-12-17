@@ -80,13 +80,13 @@ fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, serverSection
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.space4), verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
             ReminderHealth(onBatteryGuide)
             SectionTitle(stringResource(R.string.language))
-            Chips(listOf("fa" to "فارسی", "en" to "English"), p.lang) { app.prefs.setLang(it) }
+            Chips(listOf("fa" to "فارسی", "en" to "English"), p.lang) { app.prefs.setLang(it); app.pushProfile() }
             SectionTitle(stringResource(R.string.theme))
             Chips(listOf(ThemeMode.SYSTEM.name to stringResource(R.string.theme_system), ThemeMode.LIGHT.name to stringResource(R.string.theme_light),
-                ThemeMode.DARK.name to stringResource(R.string.theme_dark)), p.theme.name) { app.prefs.setTheme(ThemeMode.valueOf(it)) }
+                ThemeMode.DARK.name to stringResource(R.string.theme_dark)), p.theme.name) { app.prefs.setTheme(ThemeMode.valueOf(it)); app.pushProfile() }
             SectionTitle(stringResource(R.string.calendar))
             Chips(listOf(CalendarKind.JALALI.name to stringResource(R.string.jalali), CalendarKind.GREGORIAN.name to stringResource(R.string.gregorian)),
-                p.calendar.name) { app.prefs.setCalendar(CalendarKind.valueOf(it)) }
+                p.calendar.name) { app.prefs.setCalendar(CalendarKind.valueOf(it)); app.pushProfile() }
             serverSection()
             SectionTitle(stringResource(R.string.notifications))
             OutlinedButton(onClick = onBatteryGuide) { Text(stringResource(R.string.battery_guide)) }

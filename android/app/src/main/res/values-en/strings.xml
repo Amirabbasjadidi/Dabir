@@ -145,4 +145,5 @@
     <string name="pick_date">Pick a date</string>
     <string name="pick_time">Pick a time</string>
     <string name="clear">Clear</string>
+    <string name="device_revoked">The server disconnected this phone. Connect again.</string>
 </resources>
