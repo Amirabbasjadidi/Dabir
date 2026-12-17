@@ -43,13 +43,16 @@ def read_notebook(messages: list) -> dict | None:
     if not any("notebook" in p.get("text", "") or "دفترچه" in p.get("text", "") for p in content if p.get("type") == "text"):
         return None
     import base64
-    import io
+    import struct
     url = next(p["image_url"]["url"] for p in content if p.get("type") == "image_url")
-    try:
-        from PIL import Image
-        text = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).info.get("dabir")
-    except Exception:
-        text = None
+    data, text, pos = base64.b64decode(url.split(",", 1)[1]), None, 8
+    while data.startswith(b"\x89PNG") and pos + 8 <= len(data):  # walk the PNG chunks (no image library needed)
+        size, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + size]
+        if kind == b"tEXt" and body.startswith(b"dabir\x00"):
+            text = body[6:].decode("latin-1").encode("latin-1").decode("utf-8", "replace")
+            break
+        pos += 12 + size
     return _say(text if text is not None else NOTEBOOK_DEFAULT)
 
 
