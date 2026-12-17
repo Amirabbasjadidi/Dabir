@@ -57,3 +57,21 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
       - name: Unit tests and builds
         run: ./gradlew testDebugUnitTest assembleDebug assembleRelease
+
+  # The agent against the real provider. Runs only when the AVALAI_API_KEY secret exists; model quality is
+  # reported, not enforced (a weaker answer from the model is not a code failure).
+  evals:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: server } }
+    env:
+      AVALAI_API_KEY: ${{ secrets.AVALAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12' }
+      - name: Evaluation set
+        run: |
+          if [ -z "$AVALAI_API_KEY" ]; then echo "No AVALAI_API_KEY secret: skipped." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          pip install -e . > /dev/null
+          python -m dabir.evals --out evals.md || true
+          cat evals.md >> "$GITHUB_STEP_SUMMARY"

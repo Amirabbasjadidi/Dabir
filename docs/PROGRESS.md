@@ -5,8 +5,8 @@ Read this first when resuming. Milestones from the build brief, one PR each.
 | # | Milestone | State |
 |---|---|---|
 | 1 | Scaffold, CI, design system | done (PR #1) |
-| 2 | Server: data model, auth, users, pairing | in progress (branch `m2-server-core`) |
-| 3 | Server: provider layer, agent, voice, evaluation set | not started |
+| 2 | Server: data model, auth, users, pairing | done (PR #2) |
+| 3 | Server: provider layer, agent, voice, evaluation set | in progress (branch `m3-agent`); evals only run against the mock (no key during the build) |
 | 4 | Admin panel | not started |
 | 5 | Android: offline tasks and reminders | not started |
 | 6 | Android: pairing, sync, chat, voice, TTS | not started |

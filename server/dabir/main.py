@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, i18n, tasks, users
+from . import __version__, api_agent, i18n, tasks, users
 from .core import ApiError, Config, error_response, open_ctx, request_lang
 
 
@@ -45,6 +45,7 @@ def create_app(data_dir: Path | str | None = None, config: Config | None = None)
 
     app.include_router(users.router)
     app.include_router(tasks.router)
+    app.include_router(api_agent.router)
 
     if config.web_dir and (config.web_dir / "index.html").exists():
         web = config.web_dir

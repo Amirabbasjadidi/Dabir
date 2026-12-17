@@ -22,7 +22,7 @@ test = ["pytest==9.2.0", "pytest-cov==7.1.0", "zxing-cpp==3.2.2", "pillow==13.0.
 include = ["dabir*"]
 
 [tool.setuptools.package-data]
-dabir = ["migrations/*.sql"]
+dabir = ["migrations/*.sql", "evals/cases.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
