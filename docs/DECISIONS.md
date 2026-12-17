@@ -66,3 +66,7 @@ Decisions made while building Dabir without the owner available. Newest last. Ea
     screen-reader users cannot hold. Audio is AAC/MP4 at 16 kHz.
 29. **Spoken replies** use the phone's own voice when it has the language, otherwise the server's `/api/tts` when
     the admin enabled it; on-device Piper is added separately (see the next decisions).
+30. **On-device Persian voice: Piper fa_IR ganji_adabi through sherpa-onnx 1.13.8**, chosen by comparing the four
+    CC0 Persian voices (docs/VOICE.md). The 67 MB voice is served by the Dabir server and downloaded once by the
+    app, so the APK stays small and phones never need GitHub. The AAR is downloaded at build time with a pinned
+    SHA-256 (it is not on Maven Central) and not committed.

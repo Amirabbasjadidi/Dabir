@@ -38,6 +38,26 @@ class Api(private val base: () -> String?, private val token: () -> String?, pri
     suspend fun upload(path: String, file: File, mime: String) = call(path, MultipartBody.Builder().setType(MultipartBody.FORM)
         .addFormDataPart("file", file.name, file.readBytes().toRequestBody(mime.toMediaType())).build(), "POST").jsonObject
 
+    /** Streams a file to [dest] (a big download such as the voice), reporting (bytes so far, total or -1). */
+    suspend fun download(path: String, dest: File, progress: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
+        execute(path, null, "GET") { r ->
+            val total = r.body.contentLength()
+            r.body.byteStream().use { input ->
+                dest.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var done = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        progress(done, total)
+                    }
+                }
+            }
+        }
+    }
+
     /** Raw bytes (speech audio); null when the server has nothing (404). */
     suspend fun bytes(path: String, body: JsonElement): ByteArray? = withContext(Dispatchers.IO) {
         try {
