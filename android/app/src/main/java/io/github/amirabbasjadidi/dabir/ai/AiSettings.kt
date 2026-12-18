@@ -12,7 +12,7 @@ data class AiConfig(
     val fallbackModel: String = "gpt-6.1-sol",
     val thinkModel: String = "gpt-6.1-sol",
     val sttModel: String = "gpt-4o-mini-transcribe",
-    val visionModel: String = "", // verified with "Test vision" before use (docs/DECISIONS.md 16)
+    val visionModel: String = "gpt-6-luna", // reads images on AvalAI (checked 2026-12-18); "Test photo reading" checks others
     val timeoutSec: Int = 60,
     val fallbackAfterSec: Int = 8,
 ) {

@@ -181,10 +181,10 @@ class Provider(
         return msg["content"]?.jsonPrimitive?.contentOrNull.orEmpty().take(100)
     }
 
-    /** Settings' "Test vision": checks that [model] accepts an image (a 1×1 white PNG). */
+    /** Settings' "Test vision": checks that [model] accepts an image (a 64×64 red PNG; providers reject 1×1 images). */
     suspend fun testVision(model: String): String {
         val (cfg, key) = base()
-        val png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4//8/AwAI/AL+p5qgoAAAAABJRU5ErkJggg==")
+        val png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAb0lEQVR4nO3PAQkAAAyEwO9feoshgnABdLep8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3IPanc8OLDQitxAAAAAElFTkSuQmCC")
         val msg = chatOnce(cfg, key, model, listOf(imageMessage("What colour is this image? One word.", png, "image/png")), null, cfg.timeoutSec, "test")
         return msg["content"]?.jsonPrimitive?.contentOrNull.orEmpty().take(100)
     }

@@ -82,6 +82,7 @@ class ProviderTest {
     }
 
     @Test fun readsPhotosOnlyWithAVisionModel() = runBlocking {
+        cfg = cfg.copy(visionModel = "")
         assertEquals(ProviderException.Kind.NO_VISION_MODEL, kindOf { provider.readImage(ByteArray(10), "fa") })
         cfg = cfg.copy(visionModel = "mock-vision")
         assertEquals(MockAi.NOTEBOOK_DEFAULT, provider.readImage(ByteArray(10), "fa"))

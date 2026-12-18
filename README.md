@@ -1,0 +1,74 @@
+<div align="center">
+
+<img src="design/logo.svg" width="96" alt="Dabir logo">
+
+# Dabir
+
+**A Persian AI secretary for Android: tasks, reminders and follow-ups by voice or text.**
+
+[فارسی](README.fa.md) · English
+
+[![CI](https://github.com/Amirabbasjadidi/Dabir/actions/workflows/ci.yml/badge.svg)](https://github.com/Amirabbasjadidi/Dabir/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Amirabbasjadidi/Dabir?sort=semver)](https://github.com/Amirabbasjadidi/Dabir/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+
+</div>
+
+Dabir (دبیر, "secretary") keeps your task list on the phone and lets you manage it the way you would with a
+person: *"Remind me tomorrow at 3 to call Mr. Sadri"*, *"Move everything from today to Saturday"*, *"What's left
+for this week?"*. It speaks Persian first, uses the Jalali calendar, and also works fully in English.
+
+There is no server and no account. Dabir talks directly to any OpenAI-compatible API you choose (for example
+AvalAI), with your own key. Without a key, the task list, reminders and reports still work offline.
+
+## Screenshots
+
+| Light | Dark |
+|:---:|:---:|
+| <img src="docs/screenshots/home-en-light.png" width="260" alt="Today's tasks, light theme"> | <img src="docs/screenshots/home-en-dark.png" width="260" alt="Today's tasks, dark theme"> |
+| <img src="docs/screenshots/home-fa-light.png" width="260" alt="Today's tasks in Persian, light theme"> | <img src="docs/screenshots/report-en-dark.png" width="260" alt="Weekly report, dark theme"> |
+
+## Features
+
+- **Commands by voice or text.** Hold the mic and talk, or type. Dabir adds, moves, completes and deletes tasks,
+  and every change can be undone in one tap.
+- **Plan first when it matters.** Changes to several tasks are shown as a plan you can tick and confirm.
+- **Reminders that ring on time**, including repeating tasks and persistent reminders that keep nagging until done.
+- **Follow-ups**: "Check with Mr. Rostami about the quote next Wednesday" becomes a follow-up with a reminder.
+- **Morning brief and evening review**, and a **weekly report** with completed work by day and by category.
+- **Think with me**: a separate chat for planning out loud, with a stronger model.
+- **Notebook photos**: photograph a handwritten list and Dabir turns it into tasks.
+- **Persian voice on the phone**: replies are read aloud with an offline Piper voice (optional 67 MB download).
+- **Jalali or Gregorian calendar**, Persian or English interface, light and dark themes.
+- **Private by design**: tasks stay on the phone; the API key is encrypted with the Android Keystore and left out
+  of backups. Each AI call is logged locally so you can see your usage.
+
+## Install
+
+1. Download `dabir-<version>.apk` from the [latest release](https://github.com/Amirabbasjadidi/Dabir/releases/latest)
+   and open it on your phone (allow installing from your browser or file manager when asked).
+2. Open **Settings → AI settings**, enter the base URL (default `https://api.avalai.ir/v1`), your API key and the
+   model names, then tap **Test connection**.
+3. Optional: in **Settings**, download the Persian voice.
+4. Follow the **Battery guide** once so your phone does not delay reminders.
+
+Each release lists the APK's SHA-256 and the signing certificate fingerprint:
+`92:13:71:02:F2:9F:3E:10:FB:71:81:12:96:C8:65:DA:6C:E9:A5:F0:CC:34:A5:BB:12:68:3E:43:B3:28:37:B0`.
+
+## Build from source
+
+Requirements: JDK 17+ and the Android SDK (platform 37).
+
+```sh
+cd android
+./gradlew testDebugUnitTest assembleDebug
+```
+
+The debug APK is in `android/app/build/outputs/apk/debug/`. Emulator tests: `./gradlew connectedDebugAndroidTest`.
+See [docs/TESTING.md](docs/TESTING.md), [docs/AGENT.md](docs/AGENT.md) and [docs/VOICE.md](docs/VOICE.md).
+
+## License
+
+Copyright (c) 2026 Amirabbasjadidi. Released under the [GNU GPL v3.0](LICENSE).
+Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

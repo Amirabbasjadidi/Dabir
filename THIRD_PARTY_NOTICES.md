@@ -1,0 +1,30 @@
+# Third-party notices
+
+Dabir is GPL-3.0 (see `LICENSE`). It ships or downloads the following third-party work, each under its own licence.
+
+## Bundled in the APK
+
+| Component | Licence | Source |
+|---|---|---|
+| AndroidX (Core, Activity, Lifecycle, Navigation, Room) and Jetpack Compose (Material 3, UI) | Apache-2.0 | https://developer.android.com/jetpack/androidx |
+| Kotlin standard library, kotlinx.serialization | Apache-2.0 | https://github.com/JetBrains/kotlin, https://github.com/Kotlin/kotlinx.serialization |
+| OkHttp | Apache-2.0 | https://github.com/square/okhttp |
+| sherpa-onnx (Android AAR) | Apache-2.0 | https://github.com/k2-fsa/sherpa-onnx |
+| ONNX Runtime (inside the sherpa-onnx AAR) | MIT | https://github.com/microsoft/onnxruntime |
+| Vazirmatn font | SIL Open Font License 1.1 | https://github.com/rastikerdar/vazirmatn |
+| Lucide icons (converted to vector drawables) | ISC | https://lucide.dev |
+
+## Downloaded by the app on request (not in the APK)
+
+The Persian voice is a separate download (release `voice-fa-1` of this repository), installed only when the user asks.
+
+| Component | Licence | Source |
+|---|---|---|
+| Piper voice `fa_IR-ganji_adabi-medium` | See the voice's model card (CC0-1.0 at the time of packaging) | https://huggingface.co/rhasspy/piper-voices |
+| espeak-ng data (phonemizer data in the voice zip) | GPL-3.0 | https://github.com/espeak-ng/espeak-ng |
+
+## Test-only
+
+JUnit 4 (EPL-1.0), AndroidX Test (Apache-2.0) and OkHttp MockWebServer (Apache-2.0) are used in tests only and are not shipped.
+
+The Apache-2.0, MIT, ISC and OFL-1.1 licence texts are available at the source links above.
