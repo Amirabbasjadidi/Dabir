@@ -13,8 +13,8 @@ Android parts are kept.
 | 7 | Web PWA for users | done (PR #8), **removed by the scope change** |
 | 8 | Follow-ups, briefs, reports, recurring, persistent reminders | done (PR #9); Android parts kept |
 | 9 | Notebook photo, widget, think-with-me | Android parts carried into 10 (PR #10 closed, superseded) |
-| 10 | Standalone Android: direct AI client, Keystore key, on-device agent; remove server/web/pairing/sync | done on branch `standalone-android`: unit tests and 10 emulator tests pass, voice asset on release `voice-fa-1`; PR open |
-| 11 | Full pass, fixes, release v1.0.0, READMEs | not started |
+| 10 | Standalone Android: direct AI client, Keystore key, on-device agent; remove server/web/pairing/sync | done (PR #11) |
+| 11 | Real-API check, release workflow and signing, READMEs, notices, screenshots, v1.0.0 | branch `m11-release`: evals 17/17 on the real API, signed release APK checked on the emulator; PR, merge and tag v1.0.0 next |
 
 ## Local environment notes
 
@@ -34,3 +34,11 @@ Android parts are kept.
   `%TEMP%\claude\...\scratchpad\dabir-voice-fa-ganji_adabi.zip` (rebuild from `_reference/voices/` if gone:
   zip the contents of `vits-piper-fa_IR-ganji_adabi-medium/`, check the SHA-256 in `Piper.kt`).
 - `adb devices` can hang when an old adb server is stuck: kill `adb.exe` and start it again.
+
+## Milestone 11 notes
+
+- Release: `docs/RELEASING.md`. Keystore and its passwords are in `_reference/keystore/` (git-ignored); the four
+  signing secrets are set on the repository.
+- README screenshots (`docs/screenshots/`) were taken on the emulator from the release build with fictional
+  sample tasks written straight into the app's database (root `adb` + `sqlite3`), and a dummy key so the
+  command bar shows its normal state. App data was cleared afterwards.

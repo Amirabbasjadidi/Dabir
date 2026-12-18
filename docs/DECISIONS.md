@@ -143,3 +143,7 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
 55. **Tested against the real AvalAI API on 2026-12-18** with a test key the owner provided (not stored): the
     evaluation set passed 17/17 with `gpt-6-luna`. `gpt-6-luna` and `gpt-6.1-sol` read images, so `gpt-6-luna` is
     the default photo-reading model. Providers reject a 1×1 image, so "Test photo reading" sends a 64×64 one.
+56. **Releases are built by GitHub Actions on a `v*` tag** with the keystore from repository secrets; the version
+    comes from the tag, the job checks the signer's CN before publishing, and notes come from
+    `docs/release-notes/<tag>.md`. The keystore backup stays with the owner, outside git (`docs/RELEASING.md`).
+57. **README screenshots use fictional sample data** seeded into the emulator's database, so no real tasks appear.
