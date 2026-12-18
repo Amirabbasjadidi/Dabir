@@ -92,3 +92,51 @@ Decisions made while building Dabir without the owner available. Newest last. Ea
     The evening brief is not sent when nothing is left.
 38. **VAPID key pair is generated on first use** and the private key kept in the encrypted settings store.
     Push services that answer 404/410 have their subscription deleted.
+39. **Notebook photos go in two steps: read, then plan.** The vision model only writes the page's lines
+    (`/api/agent/read-photo`); the user sees and can edit them, then the normal agent plans tasks that are applied
+    only after confirmation, exactly like voice. If no vision model is set, the error says the admin must choose
+    and test one. Phones and browsers shrink photos to 1600 px JPEG first (handwriting stays readable, uploads
+    stay small); the server accepts JPEG/PNG/WebP up to 8 MB.
+40. **The Android widget uses plain RemoteViews, not Jetpack Glance**, to avoid another library for one list.
+    It reads the local copy (works offline), ticks tasks in place, and refreshes on every local change.
+41. **Think-with-me keeps one conversation per device** (its id stored locally, the messages on the server) until
+    the user starts a new one; it uses the "think" model and may change tasks only when asked, always with Undo.
+
+## Scope change: standalone Android app (2026-12-18)
+
+The owner changed the scope: Dabir is now one Android app with no server, web app, admin panel, pairing or
+installers. The app calls the OpenAI-compatible API itself. Decisions 2, 3, 6–13, 15 (server parts), 16–18 (server
+parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed. The rest stand unless changed below.
+
+42. **The API key is protected by the Android Keystore.** An AES-256-GCM key is generated inside the Keystore
+    (non-exportable); the API key is stored only as ciphertext + IV in app-private preferences, which are excluded
+    from Android backup and device transfer. The key is never logged, never shown again after saving (only "set"),
+    and never part of the repository or APK.
+43. **Same provider behaviour as the server had, now in Kotlin** (`ai/`): main model with an 8 s budget, then the
+    fallback model once on error or timeout (not on 401/403); tool calls are executed only from the answer that was
+    kept, and the agent never applies the same mutating call twice in one turn.
+44. **The agent's tools run on the local Room database**, inside the same Undo groups as manual edits. Voice and
+    photo use plan mode: mutating tool calls are recorded, not run, and are applied only after the user confirms
+    the card (all or a selection). Text commands apply at once with Undo.
+45. **Conversations are kept on the phone** (Room): the command bar's conversation lasts 30 minutes of quiet;
+    think-with-me keeps one conversation until the user starts a new one.
+46. **Usage log is local**: each AI call records model, kind, duration, success and token counts; Settings shows
+    the last 30 days. Cost is not guessed: prices differ per provider and are not in the API.
+47. **Plain `http://` base URLs are allowed only for private addresses and `.lan`/`.local` hosts** (enforced in
+    code, the former pairing rule), so a self-hosted model server on the LAN works; everything else needs HTTPS
+    with normal certificate checks.
+48. **The Persian Piper voice is downloaded by the app** from this repository's GitHub release (a zip with a pinned
+    SHA-256) or imported from a file the user picked, instead of from a Dabir server. Until then, and if it fails,
+    the phone's own TTS speaks. The APK stays small.
+49. **The weekly report, briefs and the widget are computed from the local database**; no network needed.
+50. **The evaluation set runs as a JVM test** against a scripted mock provider (checks the tool loop and the
+    checks themselves); with `AVALAI_API_KEY` set it also runs against the real API and prints a report.
+51. **Out-of-range dates from the model are rejected** (year outside last year … ten years ahead), because a Jalali
+    date sent as Gregorian (`1405-09-27`) parses as a valid date. The error goes back to the model, which retries.
+52. **One mock AI for JVM and emulator tests** (`android/app/src/sharedTest`, a MockWebServer dispatcher ported
+    from the old Python mock), added to both test source sets. With a real key the eval test fails on any failed
+    case; against the mock it only requires the runner and the simple cases to work.
+53. **App backup stays off** (`allowBackup="false"`), which already keeps the encrypted key (and the Keystore-bound
+    ciphertext that could not be decrypted on another phone anyway) out of backups; no separate backup rules.
+54. **The voice zip** `dabir-voice-fa-ganji_adabi.zip` (sherpa-onnx's model directory repacked as zip, SHA-256
+    `d7f5290c…9a56`) is published on the GitHub release `voice-fa-1`, separate from app releases so its URL is stable.

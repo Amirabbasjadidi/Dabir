@@ -1,11 +1,10 @@
 # Spoken replies (text to speech)
 
-When a command was spoken, Dabir answers aloud. Three voices are tried in order:
+When a command was spoken, Dabir answers aloud. Two voices are tried in order:
 
 1. **On-device Persian voice** (Persian only): a [Piper](https://github.com/rhasspy/piper) VITS voice run on the
-   phone by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Works with the server off, no cost per reply.
+   phone by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Works offline, no cost per reply.
 2. **The phone's own text-to-speech** when it has the language (usually English; many phones have no Persian).
-3. **The server's speech endpoint** (`/api/tts`, the AI provider's speech model) if the admin turned it on.
 
 If none can speak, the reply is still shown as text.
 
@@ -25,10 +24,16 @@ machine); the score is the character similarity between the text and the transcr
 measures intelligibility only, and Whisper small is weak in Persian, so only the ranking matters. The samples are
 kept outside git (`_reference/voice-samples/`, audio is never committed).
 
-The voice is ~67 MB, so it is **not inside the APK**: the installer puts it on the server
-(`<data>/voices/vits-piper-fa_IR-ganji_adabi-medium/`), and the app downloads it once from the server
-(Settings → Read replies aloud → Download). Phones never need to reach GitHub. The server serves any one voice
-directory that has a `.onnx` model, `tokens.txt` and `espeak-ng-data/`, so another Piper voice can be dropped in.
+The voice is ~67 MB, so it is **not inside the APK**. Settings → Read replies aloud offers:
+
+- **Download**: `dabir-voice-fa-ganji_adabi.zip` from this repository's GitHub release `voice-fa-1`
+  (`voice/Piper.kt`, `Piper.URL`). The app checks its pinned SHA-256
+  (`d7f5290c266610d23d257ad2b4292b5b3f4b277734e4b4a89e78ca888e099a56`) before unpacking.
+- **From file**: pick the same zip (or any Piper voice zipped the same way: a `.onnx` model, `tokens.txt` and
+  `espeak-ng-data/`, at the top or in one folder) when GitHub is not reachable from the phone. No checksum then.
+
+The zip is the sherpa-onnx `vits-piper-fa_IR-ganji_adabi-medium` model directory, repacked as zip (Android has no
+bzip2). Unpacking refuses entries that would escape the voice folder.
 
 ## Licences
 

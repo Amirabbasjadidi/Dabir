@@ -1,0 +1,200 @@
+package io.github.amirabbasjadidi.dabir.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import io.github.amirabbasjadidi.dabir.DabirApp
+import io.github.amirabbasjadidi.dabir.R
+import io.github.amirabbasjadidi.dabir.ai.UrlRules
+import io.github.amirabbasjadidi.dabir.core.Dates
+import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
+import kotlinx.coroutines.launch
+
+/** AI provider: base URL, API key (Android Keystore), model names, timeouts, tests and the usage log (docs/AGENT.md). */
+@Composable
+fun AiSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val app = DabirApp.get(context)
+    val scope = rememberCoroutineScope()
+    val saved by app.aiSettings.state.collectAsState()
+    val keySet by app.secrets.keySet.collectAsState()
+    val p by app.prefs.state.collectAsState()
+    var c by remember { mutableStateOf(saved) }
+    var timeout by remember { mutableStateOf(saved.timeoutSec.toString()) }
+    var fallbackAfter by remember { mutableStateOf(saved.fallbackAfterSec.toString()) }
+    var key by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<String?>(null) }
+    var models by remember { mutableStateOf<List<String>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    val since = remember { System.currentTimeMillis() - 30L * 86_400_000 }
+    val usage by app.db.tasks().observeUsage(since).collectAsState(emptyList())
+    val urlError = when (UrlRules.baseUrl(c.baseUrl)) {
+        is UrlRules.Address.Ok -> null
+        UrlRules.Address.HttpsRequired -> stringResource(R.string.ai_insecure_url)
+        UrlRules.Address.Invalid -> stringResource(R.string.ai_bad_url)
+    }
+    val draft = c.copy(timeoutSec = timeout.toIntOrNull() ?: saved.timeoutSec, fallbackAfterSec = fallbackAfter.toIntOrNull() ?: saved.fallbackAfterSec)
+    val dirty = draft != saved
+
+    fun check(block: suspend () -> String) {
+        if (dirty) app.aiSettings.save(draft)
+        busy = true; result = null
+        scope.launch {
+            result = try { block() } catch (e: Exception) { context.aiError(e) }
+            busy = false
+        }
+    }
+
+    @Composable
+    fun field(label: Int, value: String, onChange: (String) -> Unit, number: Boolean = false) = OutlinedTextField(
+        value, onChange, Modifier.fillMaxWidth(), label = { Text(stringResource(label)) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Uri),
+    )
+
+    Screen(stringResource(R.string.ai_settings), onBack) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.space4), verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+            if (!keySet) Notice(stringResource(R.string.ai_intro))
+            OutlinedTextField(c.baseUrl, { c = c.copy(baseUrl = it) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.ai_base_url)) },
+                singleLine = true, isError = urlError != null, supportingText = { Text(urlError ?: stringResource(R.string.ai_base_url_hint)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+
+            SectionTitle(stringResource(R.string.ai_key))
+            Text(stringResource(if (keySet) R.string.ai_key_saved else R.string.ai_key_missing), style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(key, { key = it.trim() }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.ai_key_new)) }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+                Button(onClick = { app.secrets.setApiKey(key); key = "" }, enabled = key.isNotEmpty()) { Text(stringResource(R.string.save)) }
+                if (keySet) TextButton(onClick = { app.secrets.clear() }) { Text(stringResource(R.string.ai_key_remove)) }
+            }
+            Text(stringResource(R.string.ai_key_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            SectionTitle(stringResource(R.string.ai_models))
+            field(R.string.ai_main_model, c.mainModel, { c = c.copy(mainModel = it) })
+            field(R.string.ai_fallback_model, c.fallbackModel, { c = c.copy(fallbackModel = it) })
+            field(R.string.ai_think_model, c.thinkModel, { c = c.copy(thinkModel = it) })
+            field(R.string.ai_stt_model, c.sttModel, { c = c.copy(sttModel = it) })
+            field(R.string.ai_vision_model, c.visionModel, { c = c.copy(visionModel = it) })
+            Text(stringResource(R.string.ai_vision_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            field(R.string.ai_timeout_sec, timeout, { timeout = it.filter(Char::isDigit) }, number = true)
+            field(R.string.ai_fallback_after, fallbackAfter, { fallbackAfter = it.filter(Char::isDigit) }, number = true)
+            Button(onClick = { app.aiSettings.save(draft); c = app.aiSettings.state.value }, enabled = dirty && urlError == null) { Text(stringResource(R.string.save)) }
+
+            SectionTitle(stringResource(R.string.ai_checks))
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+                OutlinedButton(onClick = { check { context.getString(R.string.ai_test_ok, app.ai.test()) } }, enabled = keySet && !busy && urlError == null) {
+                    Text(stringResource(R.string.ai_test))
+                }
+                OutlinedButton(onClick = { check { app.ai.listModels().also { models = it }.size.let { context.getString(R.string.ai_models_found, Dates.digits(it.toString(), p.persian)) } } },
+                    enabled = keySet && !busy && urlError == null) { Text(stringResource(R.string.ai_list_models)) }
+            }
+            OutlinedButton(onClick = { check { context.getString(R.string.ai_test_ok, app.ai.testVision(draft.visionModel)) } },
+                enabled = keySet && !busy && urlError == null && draft.visionModel.isNotBlank()) { Text(stringResource(R.string.ai_test_vision)) }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            result?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium) }
+            if (models.isNotEmpty()) Text(models.joinToString("\n"), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            SectionTitle(stringResource(R.string.ai_usage))
+            if (usage.isEmpty()) Text(stringResource(R.string.ai_usage_none), style = MaterialTheme.typography.bodySmall)
+            usage.forEach { u ->
+                fun n(v: Number) = Dates.digits(v.toString(), p.persian)
+                Text(stringResource(R.string.ai_usage_line, u.model, n(u.calls), n(u.failed), n(u.promptTokens + u.completionTokens)),
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+/** Assistant preferences in Settings: AI entry, tone, spoken replies with the Persian voice, vocabulary. */
+@Composable
+fun AssistantSection(onAi: () -> Unit) {
+    val app = DabirApp.get(LocalContext.current)
+    val p by app.prefs.state.collectAsState()
+    val keySet by app.secrets.keySet.collectAsState()
+    SectionTitle(stringResource(R.string.assistant))
+    if (keySet) OutlinedButton(onClick = onAi) { Text(stringResource(R.string.ai_settings)) }
+    else Notice(stringResource(R.string.ai_not_configured)) { Button(onClick = onAi) { Text(stringResource(R.string.ai_settings)) } }
+    var name by remember { mutableStateOf(p.userName) }
+    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.your_name)) }, singleLine = true)
+    SectionTitle(stringResource(R.string.tone))
+    Chips(listOf("friendly" to stringResource(R.string.tone_friendly), "formal" to stringResource(R.string.tone_formal),
+        "casual" to stringResource(R.string.tone_casual), "short" to stringResource(R.string.tone_short)), p.tone) {
+        app.prefs.setProfile(p.userName, it, p.vocabulary)
+    }
+    SwitchRow(stringResource(R.string.speak_replies), p.speak, { app.prefs.setSpeak(it) }, R.drawable.ic_volume_2)
+    if (p.speak) VoiceSection(app)
+    var vocab by remember { mutableStateOf(p.vocabulary.joinToString("\n")) }
+    OutlinedTextField(vocab, { vocab = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.vocabulary)) }, minLines = 3)
+    val words = vocab.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    if (words != p.vocabulary || name.trim() != p.userName) {
+        Button(onClick = { app.prefs.setProfile(name.trim(), p.tone, words) }) { Text(stringResource(R.string.save)) }
+    }
+}
+
+/** The on-device Persian voice: ready, or download it (pinned checksum) / import a voice zip from a file. */
+@Composable
+fun VoiceSection(app: DabirApp) {
+    val scope = rememberCoroutineScope()
+    var installed by remember { mutableStateOf(app.piper.installed) }
+    var progress by remember { mutableStateOf<Float?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    val p by app.prefs.state.collectAsState()
+    fun install(block: suspend () -> Unit) {
+        progress = 0f; failed = null
+        scope.launch {
+            try { block(); installed = true } catch (e: Exception) { failed = e.message ?: e.javaClass.simpleName }
+            progress = null
+        }
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { install { app.piper.import(it) } } }
+    when {
+        installed -> Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+            Text(stringResource(R.string.voice_ready), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { scope.launch { app.piper.remove(); installed = false } }) { Text(stringResource(R.string.voice_remove)) }
+        }
+        progress != null -> Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            Text(stringResource(R.string.voice_downloading, Dates.digits(((progress!! * 100).toInt()).toString(), p.persian)),
+                style = MaterialTheme.typography.bodySmall)
+            LinearProgressIndicator(progress = { progress!! }, modifier = Modifier.fillMaxWidth())
+        }
+        else -> Notice(stringResource(R.string.voice_missing)) {
+            Column {
+                // Stacked: the download label is long, and side by side it squeezes the other button.
+                OutlinedButton(onClick = { install { app.piper.download({ progress = it }) } }) { Text(stringResource(R.string.voice_download)) }
+                TextButton(onClick = { pick.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text(stringResource(R.string.voice_import)) }
+                failed?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+}

@@ -75,22 +75,22 @@ fun ignoringBattery(context: android.content.Context) =
     context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, serverSection: @Composable () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, onAi: () -> Unit) {
     val app = DabirApp.get(LocalContext.current)
     val p by app.prefs.state.collectAsState()
     Screen(stringResource(R.string.settings), onBack) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.space4), verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
             ReminderHealth(onBatteryGuide)
             SectionTitle(stringResource(R.string.language))
-            Chips(listOf("fa" to "فارسی", "en" to "English"), p.lang) { app.prefs.setLang(it); app.pushProfile() }
+            Chips(listOf("fa" to "فارسی", "en" to "English"), p.lang) { app.prefs.setLang(it) }
             SectionTitle(stringResource(R.string.theme))
             Chips(listOf(ThemeMode.SYSTEM.name to stringResource(R.string.theme_system), ThemeMode.LIGHT.name to stringResource(R.string.theme_light),
-                ThemeMode.DARK.name to stringResource(R.string.theme_dark)), p.theme.name) { app.prefs.setTheme(ThemeMode.valueOf(it)); app.pushProfile() }
+                ThemeMode.DARK.name to stringResource(R.string.theme_dark)), p.theme.name) { app.prefs.setTheme(ThemeMode.valueOf(it)) }
             SectionTitle(stringResource(R.string.calendar))
             Chips(listOf(CalendarKind.JALALI.name to stringResource(R.string.jalali), CalendarKind.GREGORIAN.name to stringResource(R.string.gregorian)),
-                p.calendar.name) { app.prefs.setCalendar(CalendarKind.valueOf(it)); app.pushProfile() }
+                p.calendar.name) { app.prefs.setCalendar(CalendarKind.valueOf(it)) }
             BriefSettings()
-            serverSection()
+            AssistantSection(onAi)
             SectionTitle(stringResource(R.string.notifications))
             OutlinedButton(onClick = onBatteryGuide) { Text(stringResource(R.string.battery_guide)) }
         }
@@ -128,7 +128,7 @@ fun BatteryGuide(onBack: () -> Unit) {
     }
 }
 
-/** Morning brief and evening review: on/off and times (local alarms; the server gets the times for web push). */
+/** Morning brief and evening review: on/off and times (local alarms). */
 @Composable
 fun BriefSettings() {
     val app = DabirApp.get(LocalContext.current)
@@ -137,7 +137,6 @@ fun BriefSettings() {
     fun set(enabled: Boolean = p.briefs, morning: String = p.morning, evening: String = p.evening) {
         app.prefs.setBriefs(enabled, morning, evening)
         app.briefs.schedule()
-        app.pushProfile()
     }
     SectionTitle(stringResource(R.string.briefs))
     SwitchRow(stringResource(R.string.briefs), p.briefs, { set(enabled = it) }, R.drawable.ic_sunrise)

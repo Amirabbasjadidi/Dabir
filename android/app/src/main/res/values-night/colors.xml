@@ -2,4 +2,10 @@
 <resources>
     <color name="bg">#0B1513</color>
     <color name="primary">#0F766E</color>
+    <!-- Home-screen widget (follows the phone's light/dark setting) -->
+    <color name="w_surface">#12201D</color>
+    <color name="w_text">#E6F0EE</color>
+    <color name="w_muted">#9FB3AE</color>
+    <color name="w_accent">#2DD4BF</color>
+    <color name="w_border">#2A3D39</color>
 </resources>

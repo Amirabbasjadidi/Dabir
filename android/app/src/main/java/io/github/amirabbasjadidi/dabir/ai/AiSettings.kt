@@ -1,0 +1,47 @@
+package io.github.amirabbasjadidi.dabir.ai
+
+import android.content.Context
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Provider settings (no secrets here; the key is in [SecretStore]). Changes apply to the next call. */
+data class AiConfig(
+    val baseUrl: String = DEFAULT_BASE_URL,
+    val mainModel: String = "gpt-6-luna",
+    val fallbackModel: String = "gpt-6.1-sol",
+    val thinkModel: String = "gpt-6.1-sol",
+    val sttModel: String = "gpt-4o-mini-transcribe",
+    val visionModel: String = "", // verified with "Test vision" before use (docs/DECISIONS.md 16)
+    val timeoutSec: Int = 60,
+    val fallbackAfterSec: Int = 8,
+) {
+    companion object {
+        const val DEFAULT_BASE_URL = "https://api.avalai.ir/v1"
+    }
+}
+
+class AiSettings(context: Context) {
+    private val sp = context.getSharedPreferences("ai", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(read())
+    val state: StateFlow<AiConfig> = _state
+
+    private fun read() = AiConfig().let { d ->
+        AiConfig(
+            baseUrl = sp.getString("baseUrl", d.baseUrl)!!, mainModel = sp.getString("mainModel", d.mainModel)!!,
+            fallbackModel = sp.getString("fallbackModel", d.fallbackModel)!!, thinkModel = sp.getString("thinkModel", d.thinkModel)!!,
+            sttModel = sp.getString("sttModel", d.sttModel)!!, visionModel = sp.getString("visionModel", d.visionModel)!!,
+            timeoutSec = sp.getInt("timeoutSec", d.timeoutSec), fallbackAfterSec = sp.getInt("fallbackAfterSec", d.fallbackAfterSec),
+        )
+    }
+
+    fun save(c: AiConfig) {
+        sp.edit(commit = true) {
+            putString("baseUrl", c.baseUrl.trim().trimEnd('/')); putString("mainModel", c.mainModel.trim())
+            putString("fallbackModel", c.fallbackModel.trim()); putString("thinkModel", c.thinkModel.trim())
+            putString("sttModel", c.sttModel.trim()); putString("visionModel", c.visionModel.trim())
+            putInt("timeoutSec", c.timeoutSec.coerceIn(10, 300)); putInt("fallbackAfterSec", c.fallbackAfterSec.coerceIn(2, 60))
+        }
+        _state.value = read()
+    }
+}

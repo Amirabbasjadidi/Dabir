@@ -77,6 +77,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The mock AI server and in-memory stores are used by JVM tests and emulator tests alike.
+    sourceSets {
+        getByName("test").kotlin.directories += "src/sharedTest/java"
+        getByName("androidTest").kotlin.directories += "src/sharedTest/java"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -94,11 +100,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime)
     implementation(libs.okhttp)
-    implementation(libs.work.runtime)
-    implementation(libs.camera.camera2)
-    implementation(libs.camera.lifecycle)
-    implementation(libs.camera.view)
-    implementation(libs.zxing.cpp)
     implementation(files(sherpaAar))
     ksp(libs.room.compiler)
     debugImplementation(libs.compose.ui.tooling)
@@ -106,5 +107,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.mockwebserver)
     androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.mockwebserver)
     androidTestImplementation(libs.test.ext.junit)
 }
