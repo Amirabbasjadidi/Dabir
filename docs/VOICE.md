@@ -28,9 +28,13 @@ The voice is ~67 MB, so it is **not inside the APK**. Settings → Read replies 
 
 - **Download**: `dabir-voice-fa-ganji_adabi.zip` from this repository's GitHub release `voice-fa-1`
   (`voice/Piper.kt`, `Piper.URL`). The app checks its pinned SHA-256
-  (`d7f5290c266610d23d257ad2b4292b5b3f4b277734e4b4a89e78ca888e099a56`) before unpacking.
+  (`d7f5290c266610d23d257ad2b4292b5b3f4b277734e4b4a89e78ca888e099a56`) before unpacking. The download runs in a
+  foreground service (`voice/VoiceDownloadService.kt`) with a progress notification, so it continues when the user
+  leaves the screen or the app.
 - **From file**: pick the same zip (or any Piper voice zipped the same way: a `.onnx` model, `tokens.txt` and
   `espeak-ng-data/`, at the top or in one folder) when GitHub is not reachable from the phone. No checksum then.
+- **Save as file**: once installed, the voice can be saved as a zip in that same layout (`Piper.export`), to
+  install on another phone with "From file" without downloading again.
 
 The zip is the sherpa-onnx `vits-piper-fa_IR-ganji_adabi-medium` model directory, repacked as zip (Android has no
 bzip2). Unpacking refuses entries that would escape the voice folder.

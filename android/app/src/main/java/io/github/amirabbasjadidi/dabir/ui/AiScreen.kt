@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -38,6 +41,7 @@ import io.github.amirabbasjadidi.dabir.R
 import io.github.amirabbasjadidi.dabir.ai.UrlRules
 import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
+import io.github.amirabbasjadidi.dabir.voice.VoiceDownloadService
 import kotlinx.coroutines.launch
 
 /** AI provider: base URL, API key (Android Keystore), model names, timeouts, tests and the usage log (docs/AGENT.md). */
@@ -82,7 +86,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
     )
 
     Screen(stringResource(R.string.ai_settings), onBack) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.space4), verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Dimens.space4), verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
             if (!keySet) Notice(stringResource(R.string.ai_intro))
             OutlinedTextField(c.baseUrl, { c = c.copy(baseUrl = it) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.ai_base_url)) },
                 singleLine = true, isError = urlError != null, supportingText = { Text(urlError ?: stringResource(R.string.ai_base_url_hint)) },
@@ -165,35 +169,56 @@ fun AssistantSection(onAi: () -> Unit) {
 @Composable
 fun VoiceSection(app: DabirApp) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val download by VoiceDownloadService.state.collectAsState()
     var installed by remember { mutableStateOf(app.piper.installed) }
-    var progress by remember { mutableStateOf<Float?>(null) }
-    var failed by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf<Int?>(null) } // a string id while importing or saving a file
+    var message by remember { mutableStateOf<String?>(null) }
     val p by app.prefs.state.collectAsState()
-    fun install(block: suspend () -> Unit) {
-        progress = 0f; failed = null
+    LaunchedEffect(download) {
+        if (download is VoiceDownloadService.State.Done) installed = app.piper.installed
+        if (download is VoiceDownloadService.State.Failed) message = (download as VoiceDownloadService.State.Failed).message
+    }
+    val focus = LocalFocusManager.current
+    /** Runs [block] with a progress line; its result (or the error) is shown afterwards. */
+    fun work(label: Int, block: suspend () -> String?) {
+        focus.clearFocus() // otherwise the keyboard comes back over the section after the file picker
+        busy = label; message = null
         scope.launch {
-            try { block(); installed = true } catch (e: Exception) { failed = e.message ?: e.javaClass.simpleName }
-            progress = null
+            message = try { block() } catch (e: Exception) { e.message ?: e.javaClass.simpleName }
+            installed = app.piper.installed; busy = null
         }
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { install { app.piper.import(it) } } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { work(R.string.voice_importing) { app.piper.import(it); null } } }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { work(R.string.voice_saving) { app.piper.export(it); context.getString(R.string.voice_saved) } }
+    }
+    val running = download as? VoiceDownloadService.State.Running
     when {
-        installed -> Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-            Text(stringResource(R.string.voice_ready), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = { scope.launch { app.piper.remove(); installed = false } }) { Text(stringResource(R.string.voice_remove)) }
-        }
-        progress != null -> Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-            Text(stringResource(R.string.voice_downloading, Dates.digits(((progress!! * 100).toInt()).toString(), p.persian)),
+        running != null -> Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            Text(stringResource(R.string.voice_downloading, Dates.digits(((running.fraction * 100).toInt()).toString(), p.persian)),
                 style = MaterialTheme.typography.bodySmall)
-            LinearProgressIndicator(progress = { progress!! }, modifier = Modifier.fillMaxWidth())
+            LinearProgressIndicator(progress = { running.fraction }, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.voice_background), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        busy != null -> Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            Text(stringResource(busy!!), style = MaterialTheme.typography.bodySmall)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        installed -> Column {
+            Text(stringResource(R.string.voice_ready), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+                TextButton(onClick = { save.launch("dabir-voice-fa.zip") }) { Text(stringResource(R.string.voice_export)) }
+                TextButton(onClick = { message = null; scope.launch { app.piper.remove(); installed = false } }) { Text(stringResource(R.string.voice_remove)) }
+            }
+            message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         else -> Notice(stringResource(R.string.voice_missing)) {
             Column {
                 // Stacked: the download label is long, and side by side it squeezes the other button.
-                OutlinedButton(onClick = { install { app.piper.download({ progress = it }) } }) { Text(stringResource(R.string.voice_download)) }
+                OutlinedButton(onClick = { focus.clearFocus(); message = null; VoiceDownloadService.start(context) }) { Text(stringResource(R.string.voice_download)) }
                 TextButton(onClick = { pick.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text(stringResource(R.string.voice_import)) }
-                failed?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         }
     }

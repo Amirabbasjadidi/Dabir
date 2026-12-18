@@ -18,7 +18,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /**
  * The Persian Piper voice, run on the phone by sherpa-onnx (docs/VOICE.md). The voice files (about 67 MB) are
@@ -57,6 +59,22 @@ class Piper(private val context: Context) {
         val zip = File(root, "voice.zip").apply { parentFile!!.mkdirs() }
         (context.contentResolver.openInputStream(uri) ?: error("cannot open file")).use { input -> zip.outputStream().use { input.copyTo(it) } }
         try { installZip(zip, null) } finally { zip.delete() }
+    }
+
+    /** Writes the installed voice as a zip to [uri], in the layout [import] reads, for use on another phone. */
+    suspend fun export(uri: Uri) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            check(installed) { "no voice installed" }
+            (context.contentResolver.openOutputStream(uri) ?: error("cannot open file")).use { out ->
+                ZipOutputStream(out.buffered()).use { z ->
+                    dir.walkTopDown().filter { it.isFile }.forEach { f ->
+                        z.putNextEntry(ZipEntry(f.relativeTo(dir).invariantSeparatorsPath))
+                        f.inputStream().use { it.copyTo(z) }
+                        z.closeEntry()
+                    }
+                }
+            }
+        }
     }
 
     private inline fun copy(input: InputStream, write: (ByteArray, Int, Int) -> Unit, report: (Long) -> Unit) {

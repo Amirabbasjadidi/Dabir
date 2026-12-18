@@ -15,6 +15,7 @@ Android parts are kept.
 | 9 | Notebook photo, widget, think-with-me | Android parts carried into 10 (PR #10 closed, superseded) |
 | 10 | Standalone Android: direct AI client, Keystore key, on-device agent; remove server/web/pairing/sync | done (PR #11) |
 | 11 | Real-API check, release workflow and signing, READMEs, notices, screenshots, v1.0.0 | done (PR #12); v1.0.0 released by the workflow, signed APK installed on the emulator over the locally signed build |
+| 12 | Fixes from first use: keyboard covering fields, background voice download, voice save-as-file, new logo; v1.0.1 | branch `m12-fixes` |
 
 ## Local environment notes
 
