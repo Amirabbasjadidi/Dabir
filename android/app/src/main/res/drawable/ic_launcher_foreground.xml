@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dabir mark: a speech bubble with a check, drawn inside the 66dp safe zone. -->
+<!-- Dabir mark: the letter dāl (د, the first letter of دبیر) as one rounded stroke, with an amber reminder dot.
+     Drawn inside the 66dp safe zone; the same shapes in design/logo.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M38,32h32a8,8 0,0 1,8 8v22a8,8 0,0 1,-8 8h-18l-10,8v-8h-4a8,8 0,0 1,-8 -8v-22a8,8 0,0 1,8 -8z" />
-    <path android:strokeColor="#0F766E" android:strokeWidth="5" android:strokeLineCap="round"
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="13" android:strokeLineCap="round"
         android:strokeLineJoin="round" android:fillColor="#00000000"
-        android:pathData="M43,51l8,8l15,-15" />
+        android:pathData="M43,31L66,62Q70.5,70 61,70L35,70" />
+    <path android:fillColor="#FBBF24"
+        android:pathData="M73,33m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
 </vector>

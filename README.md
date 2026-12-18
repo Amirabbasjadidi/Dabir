@@ -39,7 +39,7 @@ AvalAI), with your own key. Without a key, the task list, reminders and reports 
 - **Morning brief and evening review**, and a **weekly report** with completed work by day and by category.
 - **Think with me**: a separate chat for planning out loud, with a stronger model.
 - **Notebook photos**: photograph a handwritten list and Dabir turns it into tasks.
-- **Persian voice on the phone**: replies are read aloud with an offline Piper voice (optional 67 MB download).
+- **Persian voice on the phone**: replies are read aloud with an offline Piper voice (optional 67 MB download that continues in the background; save it as a file to install on another phone).
 - **Jalali or Gregorian calendar**, Persian or English interface, light and dark themes.
 - **Private by design**: tasks stay on the phone; the API key is encrypted with the Android Keystore and left out
   of backups. Each AI call is logged locally so you can see your usage.

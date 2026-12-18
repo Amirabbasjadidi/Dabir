@@ -195,4 +195,13 @@
     <string name="ai_usage">Usage, last 30 days</string>
     <string name="ai_usage_none">No requests sent yet.</string>
     <string name="ai_usage_line">%1$s: %2$s requests, %3$s failed, %4$s tokens</string>
+    <string name="channel_downloads">Downloads</string>
+    <string name="voice_notif_title">Downloading the Persian voice</string>
+    <string name="voice_notif_done">Persian voice installed</string>
+    <string name="voice_notif_failed">Persian voice download failed</string>
+    <string name="voice_background">You can leave this screen; the download continues in the background.</string>
+    <string name="voice_importing">Installing the voice from the file…</string>
+    <string name="voice_saving">Saving the voice file…</string>
+    <string name="voice_saved">Voice file saved. Install it on another phone with “From file”.</string>
+    <string name="voice_export">Save as file</string>
 </resources>

@@ -195,4 +195,13 @@
     <string name="ai_usage">مصرف ۳۰ روز اخیر</string>
     <string name="ai_usage_none">هنوز درخواستی فرستاده نشده.</string>
     <string name="ai_usage_line">%1$s: %2$s درخواست، %3$s ناموفق، %4$s توکن</string>
+    <string name="channel_downloads">دریافت‌ها</string>
+    <string name="voice_notif_title">دریافت صدای فارسی</string>
+    <string name="voice_notif_done">صدای فارسی نصب شد</string>
+    <string name="voice_notif_failed">دریافت صدای فارسی ناموفق بود</string>
+    <string name="voice_background">می‌توانید از این صفحه بروید؛ دریافت در پس‌زمینه ادامه دارد.</string>
+    <string name="voice_importing">در حال نصب صدا از فایل…</string>
+    <string name="voice_saving">در حال ذخیرهٔ فایل صدا…</string>
+    <string name="voice_saved">فایل صدا ذخیره شد. روی گوشی دیگر با «از فایل» نصبش کنید.</string>
+    <string name="voice_export">ذخیره به‌صورت فایل</string>
 </resources>

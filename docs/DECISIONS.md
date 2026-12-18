@@ -147,3 +147,12 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
     comes from the tag, the job checks the signer's CN before publishing, and notes come from
     `docs/release-notes/<tag>.md`. The keystore backup stays with the owner, outside git (`docs/RELEASING.md`).
 57. **README screenshots use fictional sample data** seeded into the emulator's database, so no real tasks appear.
+58. **The voice download runs in a foreground service (`dataSync`)** with a progress notification instead of in the
+    screen's coroutine, so leaving the screen or the app no longer stops it. A foreground service rather than the
+    system DownloadManager, because installing (checksum and unzip) must run right after the download.
+59. **The installed voice can be saved as a zip** in the layout "From file" reads (re-zipped from the installed
+    files, so no second 67 MB copy is kept on the phone).
+60. **New logo**: the letter dāl (د, the first letter of دبیر) as one rounded white stroke on teal, with an amber
+    reminder dot (`design/logo.svg`, launcher `ic_launcher_foreground.xml`).
+61. **Screens with text fields pad for the keyboard** (`imePadding` before `verticalScroll`), so the focused field
+    scrolls above the keyboard.
