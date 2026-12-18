@@ -140,3 +140,6 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
     ciphertext that could not be decrypted on another phone anyway) out of backups; no separate backup rules.
 54. **The voice zip** `dabir-voice-fa-ganji_adabi.zip` (sherpa-onnx's model directory repacked as zip, SHA-256
     `d7f5290c…9a56`) is published on the GitHub release `voice-fa-1`, separate from app releases so its URL is stable.
+55. **Tested against the real AvalAI API on 2026-12-18** with a test key the owner provided (not stored): the
+    evaluation set passed 17/17 with `gpt-6-luna`. `gpt-6-luna` and `gpt-6.1-sol` read images, so `gpt-6-luna` is
+    the default photo-reading model. Providers reject a 1×1 image, so "Test photo reading" sends a 64×64 one.
