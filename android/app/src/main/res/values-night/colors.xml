@@ -8,4 +8,5 @@
     <color name="w_muted">#9FB3AE</color>
     <color name="w_accent">#2DD4BF</color>
     <color name="w_border">#2A3D39</color>
+    <color name="launcher_background">#CCFBF1</color>
 </resources>
