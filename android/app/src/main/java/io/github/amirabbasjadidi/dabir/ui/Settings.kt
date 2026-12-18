@@ -90,6 +90,10 @@ fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, onAi: () -> U
             SectionTitle(stringResource(R.string.calendar))
             Chips(listOf(CalendarKind.JALALI.name to stringResource(R.string.jalali), CalendarKind.GREGORIAN.name to stringResource(R.string.gregorian)),
                 p.calendar.name) { app.prefs.setCalendar(CalendarKind.valueOf(it)) }
+            SectionTitle(stringResource(R.string.week_start))
+            Chips(listOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY, java.time.DayOfWeek.MONDAY).map {
+                it.name to Dates.weekday(java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.nextOrSame(it)), p.persian)
+            }, p.weekStart.name) { app.prefs.setWeekStart(java.time.DayOfWeek.valueOf(it)) }
             BriefSettings()
             AssistantSection(onAi)
             SectionTitle(stringResource(R.string.notifications))

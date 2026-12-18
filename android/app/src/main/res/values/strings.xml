@@ -62,6 +62,7 @@
     <string name="calendar">تقویم</string>
     <string name="jalali">شمسی</string>
     <string name="gregorian">میلادی</string>
+    <string name="week_start">روز شروع هفته</string>
     <string name="notifications">اعلان‌ها</string>
     <string name="notifications_off">اعلان‌ها خاموش است؛ یادآوری‌ها نشان داده نمی‌شوند.</string>
     <string name="allow">اجازه بده</string>

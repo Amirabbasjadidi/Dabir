@@ -18,17 +18,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.amirabbasjadidi.dabir.DabirApp
 import io.github.amirabbasjadidi.dabir.R
 import io.github.amirabbasjadidi.dabir.core.CalendarKind
 import io.github.amirabbasjadidi.dabir.core.Dates
@@ -36,7 +39,7 @@ import io.github.amirabbasjadidi.dabir.core.Jalali
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** Month grid in the user's calendar (Jalali weeks start on Saturday). Material's picker is Gregorian only. */
+/** Month grid in the user's calendar, weeks starting on the day chosen in Settings. Material's picker is Gregorian only. */
 @Composable
 fun DatePickerDialog(initial: LocalDate?, persian: Boolean, cal: CalendarKind, onPick: (LocalDate?) -> Unit, onDismiss: () -> Unit) {
     val today = LocalDate.now()
@@ -61,7 +64,7 @@ fun DatePickerDialog(initial: LocalDate?, persian: Boolean, cal: CalendarKind, o
                     IconAction(R.drawable.ic_chevron_right, stringResource(R.string.next_month), { month = Dates.shiftMonth(month, 1, cal) })
                 }
                 val days = Dates.monthDays(month, cal)
-                val start = Dates.weekStart(cal)
+                val start = DabirApp.get(LocalContext.current).prefs.state.collectAsState().value.weekStart
                 val lead = (days.first().dayOfWeek.value - start.value + 7) % 7
                 val headers = (0 until 7).map { start.plus(it.toLong()) }
                 Row(Modifier.fillMaxWidth()) {

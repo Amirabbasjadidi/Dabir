@@ -53,7 +53,7 @@ class DabirApp : Application() {
         agent = Agent(ai, repo, RoomConversations(db.tasks()),
             profile = { prefs.state.value.let { Prompt.Profile(it.userName, it.lang, it.tone, it.vocabulary, ZoneId.systemDefault().id) } },
             thinkModel = { aiSettings.state.value.thinkModel }, morningTime = { prefs.state.value.morning })
-        scope.launch { repo.seedCategories(listOf("کارخونه", "ماهگون", "شخصی")) }
+        scope.launch { repo.seedCategories(if (prefs.state.value.persian) listOf("کارخونه", "ماهگون", "شخصی") else listOf("Work", "Personal")) }
         briefs.schedule()
         // Keep the home-screen widget in step with every local change (and the language).
         scope.launch { repo.tasks.drop(1).collect { TodayWidget.refresh(this@DabirApp) } }
