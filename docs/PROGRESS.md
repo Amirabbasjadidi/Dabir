@@ -18,7 +18,7 @@ Android parts are kept.
 | 12 | Fixes from first use: keyboard covering fields, background voice download, voice save-as-file, new logo; v1.0.1 | done (PR #14), v1.0.1 released |
 | 13 | Notebook logo with a themed-icon layer | done (PR #15), shipped in v1.2.0 |
 | 14 | English and Gregorian by default on non-Persian phones, week-start setting; v1.2.0 | done (PR #16), v1.2.0 released |
-| 15 | Persian default again, category management, English voice, new-version notice, README/screenshots; v1.3.0 | branch `m15-bilingual` |
+| 15 | Persian default again, category management, English voice, new-version notice, README/screenshots; v1.3.0 | done (PR #18), v1.3.0 released |
 
 ## Local environment notes
 
