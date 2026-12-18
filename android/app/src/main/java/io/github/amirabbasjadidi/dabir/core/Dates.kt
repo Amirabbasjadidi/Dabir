@@ -61,6 +61,6 @@ object Dates {
         Jalali.toGregorian(total / 12, total % 12 + 1, 1)
     } else anchor.withDayOfMonth(1).plusMonths(months.toLong())
 
-    /** Week starts on Saturday in the Jalali calendar, Monday otherwise. */
+    /** Default week start until the user picks one: Saturday in the Jalali calendar, Monday otherwise. */
     fun weekStart(cal: CalendarKind): DayOfWeek = if (cal == CalendarKind.JALALI) DayOfWeek.SATURDAY else DayOfWeek.MONDAY
 }

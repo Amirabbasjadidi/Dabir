@@ -62,6 +62,7 @@
     <string name="calendar">Calendar</string>
     <string name="jalali">Jalali</string>
     <string name="gregorian">Gregorian</string>
+    <string name="week_start">Week starts on</string>
     <string name="notifications">Notifications</string>
     <string name="notifications_off">Notifications are off; reminders will not show.</string>
     <string name="allow">Allow</string>

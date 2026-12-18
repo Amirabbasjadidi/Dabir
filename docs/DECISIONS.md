@@ -159,3 +159,8 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
 62. **Logo changed again to a spiral notebook** (teal cover, white label, amber bookmark ribbon on a mint background),
     replacing decision 60's letter mark at the owner's request. The launcher icon has a **monochrome layer**, so
     Android 13+ themed icons tint it with the wallpaper colours.
+63. **First run follows the phone's language**: Persian on a Persian phone, English (with the Gregorian calendar)
+    otherwise. An existing install that saved settings before the language key existed stays Persian. New
+    English installs get "Work" and "Personal" categories instead of the Persian ones.
+64. **The first day of the week is a setting** (Saturday, Sunday or Monday). Until chosen it defaults to Saturday
+    for the Jalali calendar and Monday for the Gregorian. The weekly report stays a rolling last-7-days view.
