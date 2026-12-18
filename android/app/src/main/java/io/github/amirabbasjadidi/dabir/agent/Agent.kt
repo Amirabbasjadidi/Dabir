@@ -39,7 +39,7 @@ data class AgentResult(
 )
 
 /**
- * The secretary agent on the phone: system prompt, tools, a real tool loop, plans for voice/photo, and Undo.
+ * The assistant agent on the phone: system prompt, tools, a real tool loop, plans for voice/photo, and Undo.
  * Ported from the old server (docs/AGENT.md). mode: "apply" (text), "plan" (voice/photo), "think" (think-with-me).
  */
 class Agent(

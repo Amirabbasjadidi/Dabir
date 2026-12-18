@@ -165,18 +165,19 @@ fun AssistantSection(onAi: () -> Unit) {
     }
 }
 
-/** The on-device Persian voice: ready, or download it (pinned checksum) / import a voice zip from a file. */
+/** The on-device voice for the app's language: ready, or download it (pinned checksum) / import a voice zip from a file. */
 @Composable
 fun VoiceSection(app: DabirApp) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val download by VoiceDownloadService.state.collectAsState()
-    var installed by remember { mutableStateOf(app.piper.installed) }
+    val p by app.prefs.state.collectAsState()
+    val piper = app.piper(p.lang)
+    var installed by remember { mutableStateOf(piper.installed) }
     var busy by remember { mutableStateOf<Int?>(null) } // a string id while importing or saving a file
     var message by remember { mutableStateOf<String?>(null) }
-    val p by app.prefs.state.collectAsState()
     LaunchedEffect(download) {
-        if (download is VoiceDownloadService.State.Done) installed = app.piper.installed
+        if (download is VoiceDownloadService.State.Done) installed = piper.installed
         if (download is VoiceDownloadService.State.Failed) message = (download as VoiceDownloadService.State.Failed).message
     }
     val focus = LocalFocusManager.current
@@ -186,12 +187,12 @@ fun VoiceSection(app: DabirApp) {
         busy = label; message = null
         scope.launch {
             message = try { block() } catch (e: Exception) { e.message ?: e.javaClass.simpleName }
-            installed = app.piper.installed; busy = null
+            installed = piper.installed; busy = null
         }
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { work(R.string.voice_importing) { app.piper.import(it); null } } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { work(R.string.voice_importing) { piper.import(it); null } } }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        uri?.let { work(R.string.voice_saving) { app.piper.export(it); context.getString(R.string.voice_saved) } }
+        uri?.let { work(R.string.voice_saving) { piper.export(it); context.getString(R.string.voice_saved) } }
     }
     val running = download as? VoiceDownloadService.State.Running
     when {
@@ -208,15 +209,15 @@ fun VoiceSection(app: DabirApp) {
         installed -> Column {
             Text(stringResource(R.string.voice_ready), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                TextButton(onClick = { save.launch("dabir-voice-fa.zip") }) { Text(stringResource(R.string.voice_export)) }
-                TextButton(onClick = { message = null; scope.launch { app.piper.remove(); installed = false } }) { Text(stringResource(R.string.voice_remove)) }
+                TextButton(onClick = { save.launch("dabir-voice-${p.lang}.zip") }) { Text(stringResource(R.string.voice_export)) }
+                TextButton(onClick = { message = null; scope.launch { piper.remove(); installed = false } }) { Text(stringResource(R.string.voice_remove)) }
             }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         else -> Notice(stringResource(R.string.voice_missing)) {
             Column {
                 // Stacked: the download label is long, and side by side it squeezes the other button.
-                OutlinedButton(onClick = { focus.clearFocus(); message = null; VoiceDownloadService.start(context) }) { Text(stringResource(R.string.voice_download)) }
+                OutlinedButton(onClick = { focus.clearFocus(); message = null; VoiceDownloadService.start(context, p.lang) }) { Text(stringResource(R.string.voice_download)) }
                 TextButton(onClick = { pick.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text(stringResource(R.string.voice_import)) }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }

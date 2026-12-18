@@ -35,6 +35,13 @@
     <string name="important">مهم</string>
     <string name="persistent">تا انجام نشده یادآوری کن</string>
     <string name="category">دسته</string>
+    <string name="categories">دسته‌ها</string>
+    <string name="category_add">افزودن دسته</string>
+    <string name="category_rename">تغییر نام %1$s</string>
+    <string name="category_delete">حذف %1$s</string>
+    <string name="category_name">نام دسته</string>
+    <string name="category_exists">دسته‌ای با این نام هست.</string>
+    <string name="category_delete_confirm">دستهٔ «%1$s» حذف شود؟ کارهای آن می‌مانند، فقط بدون دسته.</string>
     <string name="no_category">بدون دسته</string>
     <string name="repeat">تکرار</string>
     <string name="repeat_none">بدون تکرار</string>
@@ -205,4 +212,8 @@
     <string name="voice_saving">در حال ذخیرهٔ فایل صدا…</string>
     <string name="voice_saved">فایل صدا ذخیره شد. روی گوشی دیگر با «از فایل» نصبش کنید.</string>
     <string name="voice_export">ذخیره به‌صورت فایل</string>
+    <string name="channel_updates">نسخهٔ جدید</string>
+    <string name="update_title">نسخهٔ %1$s دبیر آمد</string>
+    <string name="update_text">برای دیدن و نصب، صفحهٔ GitHub را باز کنید.</string>
+    <string name="update_notices">خبرم کن وقتی نسخهٔ جدید آمد</string>
 </resources>

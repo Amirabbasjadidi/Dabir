@@ -132,7 +132,7 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
     var conversation by remember { mutableStateOf<String?>(null) }
     var proposal by remember { mutableStateOf<Proposal?>(null) }
     val recorder = remember { Recorder(context) }
-    val speaker = remember { Speaker(context, app.piper) }
+    val speaker = remember { Speaker(context, app::piper) }
     DisposableEffect(Unit) { onDispose { speaker.stop(); recorder.stop() } }
     val res = remember(p.lang) { context }
     val configured by app.secrets.keySet.collectAsStateWithLifecycleCompat()

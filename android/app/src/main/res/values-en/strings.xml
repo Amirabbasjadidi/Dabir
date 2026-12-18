@@ -35,6 +35,13 @@
     <string name="important">Important</string>
     <string name="persistent">Keep reminding until done</string>
     <string name="category">Category</string>
+    <string name="categories">Categories</string>
+    <string name="category_add">Add category</string>
+    <string name="category_rename">Rename %1$s</string>
+    <string name="category_delete">Delete %1$s</string>
+    <string name="category_name">Category name</string>
+    <string name="category_exists">A category with this name exists.</string>
+    <string name="category_delete_confirm">Delete the category “%1$s”? Its tasks stay, without a category.</string>
     <string name="no_category">No category</string>
     <string name="repeat">Repeat</string>
     <string name="repeat_none">Does not repeat</string>
@@ -105,7 +112,7 @@
     <string name="applied">%1$s changes applied.</string>
     <string name="speak_replies">Read replies aloud</string>
     <string name="voice">Voice</string>
-    <string name="voice_ready">The Persian voice is ready.</string>
+    <string name="voice_ready">The English voice is ready.</string>
     <string name="voice_downloading">Downloading voice… %1$s%%</string>
     <string name="tone">Tone</string>
     <string name="tone_formal">Formal</string>
@@ -153,10 +160,10 @@
     <string name="widget_add">Add task</string>
     <string name="widget_description">Today and overdue tasks, tick them off</string>
     <string name="error_network">Could not reach the AI service. Check the network (or VPN) and the address.</string>
-    <string name="voice_download">Download the Persian voice (about 67 MB)</string>
+    <string name="voice_download">Download the English voice (about 67 MB)</string>
     <string name="voice_import">From file</string>
     <string name="voice_remove">Remove voice</string>
-    <string name="voice_missing">The Persian voice is not installed yet; the phone\'s voice is used meanwhile.</string>
+    <string name="voice_missing">The English voice is not installed yet; the phone\'s voice is used meanwhile.</string>
     <string name="assistant">Assistant</string>
     <string name="your_name">Your name (how Dabir addresses you)</string>
     <string name="needs_ai_key">Add the AI key in Settings to give commands</string>
@@ -197,12 +204,16 @@
     <string name="ai_usage_none">No requests sent yet.</string>
     <string name="ai_usage_line">%1$s: %2$s requests, %3$s failed, %4$s tokens</string>
     <string name="channel_downloads">Downloads</string>
-    <string name="voice_notif_title">Downloading the Persian voice</string>
-    <string name="voice_notif_done">Persian voice installed</string>
-    <string name="voice_notif_failed">Persian voice download failed</string>
+    <string name="voice_notif_title">Downloading the English voice</string>
+    <string name="voice_notif_done">English voice installed</string>
+    <string name="voice_notif_failed">English voice download failed</string>
     <string name="voice_background">You can leave this screen; the download continues in the background.</string>
     <string name="voice_importing">Installing the voice from the file…</string>
     <string name="voice_saving">Saving the voice file…</string>
     <string name="voice_saved">Voice file saved. Install it on another phone with “From file”.</string>
     <string name="voice_export">Save as file</string>
+    <string name="channel_updates">New version</string>
+    <string name="update_title">Dabir %1$s is out</string>
+    <string name="update_text">Open the GitHub page to see and install it.</string>
+    <string name="update_notices">Tell me when a new version is out</string>
 </resources>

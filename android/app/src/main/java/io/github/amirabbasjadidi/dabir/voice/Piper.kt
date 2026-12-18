@@ -23,18 +23,24 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * The Persian Piper voice, run on the phone by sherpa-onnx (docs/VOICE.md). The voice files (about 67 MB) are
+ * A Piper voice for [lang] (Persian or English), run on the phone by sherpa-onnx (docs/VOICE.md). The voice files are
  * downloaded once from this project's GitHub release (checked against a pinned SHA-256), or imported from a zip the
  * user picked, and kept in the app's private storage.
  */
-class Piper(private val context: Context) {
+class Piper(private val context: Context, val lang: String) {
     companion object {
-        const val URL = "https://github.com/Amirabbasjadidi/Dabir/releases/download/voice-fa-1/dabir-voice-fa-ganji_adabi.zip"
-        const val SHA256 = "d7f5290c266610d23d257ad2b4292b5b3f4b277734e4b4a89e78ca888e099a56"
+        /** Download URL and pinned SHA-256 per language. */
+        val SOURCES = mapOf(
+            "fa" to ("https://github.com/Amirabbasjadidi/Dabir/releases/download/voice-fa-1/dabir-voice-fa-ganji_adabi.zip" to
+                "d7f5290c266610d23d257ad2b4292b5b3f4b277734e4b4a89e78ca888e099a56"),
+            "en" to ("https://github.com/Amirabbasjadidi/Dabir/releases/download/voice-en-1/dabir-voice-en-ljspeech.zip" to
+                "e4668c99ae0211b50219ace04b3748121161d87cd15ac4f9e71da6271fc736f2"),
+        )
     }
 
     private val root = File(context.filesDir, "voice")
-    private val dir = File(root, "current")
+    // The Persian voice keeps the folder name it had before English was added.
+    private val dir = File(root, if (lang == "fa") "current" else lang)
     private val lock = Mutex()
     private var engine: OfflineTts? = null
     private var track: AudioTrack? = null
@@ -44,8 +50,8 @@ class Piper(private val context: Context) {
     private fun model() = dir.listFiles { f -> f.name.endsWith(".onnx") }?.firstOrNull()
 
     /** Downloads the voice zip and installs it. [progress] gets a fraction 0..1. Throws on failure or a wrong hash. */
-    suspend fun download(progress: (Float) -> Unit, url: String = URL, sha256: String? = SHA256) = withContext(Dispatchers.IO) {
-        val zip = File(root, "voice.zip").apply { parentFile!!.mkdirs() }
+    suspend fun download(progress: (Float) -> Unit, url: String = SOURCES.getValue(lang).first, sha256: String? = SOURCES.getValue(lang).second) = withContext(Dispatchers.IO) {
+        val zip = File(root, "voice-$lang.zip").apply { parentFile!!.mkdirs() }
         OkHttpClient().newCall(Request.Builder().url(url).build()).execute().use { r ->
             check(r.isSuccessful) { "HTTP ${r.code}" }
             val total = r.body.contentLength()
@@ -56,7 +62,7 @@ class Piper(private val context: Context) {
 
     /** Installs a voice zip the user picked (no hash: any Piper voice with the same layout works). */
     suspend fun import(uri: Uri) = withContext(Dispatchers.IO) {
-        val zip = File(root, "voice.zip").apply { parentFile!!.mkdirs() }
+        val zip = File(root, "voice-$lang.zip").apply { parentFile!!.mkdirs() }
         (context.contentResolver.openInputStream(uri) ?: error("cannot open file")).use { input -> zip.outputStream().use { input.copyTo(it) } }
         try { installZip(zip, null) } finally { zip.delete() }
     }
@@ -93,7 +99,7 @@ class Piper(private val context: Context) {
             zip.inputStream().use { i -> copy(i, { b, o, n -> md.update(b, o, n) }) {} }
             check(md.digest().joinToString("") { "%02x".format(it) } == sha256) { "voice file is damaged (checksum)" }
         }
-        val tmp = File(root, "unpack").apply { deleteRecursively(); mkdirs() }
+        val tmp = File(root, "unpack-$lang").apply { deleteRecursively(); mkdirs() }
         ZipInputStream(zip.inputStream().buffered()).use { z ->
             while (true) {
                 val e = z.nextEntry ?: break

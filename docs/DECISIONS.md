@@ -159,8 +159,21 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
 62. **Logo changed again to a spiral notebook** (teal cover, white label, amber bookmark ribbon on a mint background),
     replacing decision 60's letter mark at the owner's request. The launcher icon has a **monochrome layer**, so
     Android 13+ themed icons tint it with the wallpaper colours.
-63. **First run follows the phone's language**: Persian on a Persian phone, English (with the Gregorian calendar)
+63. *(Superseded by 65.)* **First run follows the phone's language**: Persian on a Persian phone, English (with the Gregorian calendar)
     otherwise. An existing install that saved settings before the language key existed stays Persian. New
     English installs get "Work" and "Personal" categories instead of the Persian ones.
 64. **The first day of the week is a setting** (Saturday, Sunday or Monday). Until chosen it defaults to Saturday
     for the Jalali calendar and Monday for the Gregorian. The weekly report stays a rolling last-7-days view.
+65. **Persian stays the default language** on every phone (owner's call; reverts 63). Default categories are
+    generic and per language ("کار"/"شخصی", "Work"/"Personal", index-aligned in `DEFAULT_CATEGORIES`); when the
+    language changes, a default category the user has not renamed is renamed to the other language's name.
+66. **Categories are managed in Settings** (add, rename, delete with confirmation). Deleting is a soft delete;
+    tasks keep everything else and show no category.
+67. **A voice per language.** English gets its own Piper voice (`en_US-ljspeech-medium`, public-domain dataset),
+    published as release `voice-en-1` with a pinned SHA-256, downloaded the same way as the Persian one. The
+    Persian voice keeps its old folder (`voice/current`), English uses `voice/en`. Replies use the voice of the
+    app's language, then the phone's own text-to-speech.
+68. **New-version notice, never self-update.** At most once a day (on app start) the release build asks the
+    GitHub API for the latest release; if its `vX.Y.Z` tag is newer, it posts one notification per version that
+    opens the release page. The app downloads and installs nothing (Play Protect flags apps that install APKs).
+    A Settings switch turns it off; debug builds never check.

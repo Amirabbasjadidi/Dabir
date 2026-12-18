@@ -4,7 +4,7 @@
 
 # Dabir
 
-**A Persian AI secretary for Android: tasks, reminders and follow-ups by voice or text.**
+**An AI assistant for Android, in Persian and English: tasks, reminders and follow-ups by voice or text.**
 
 [فارسی](README.fa.md) · English
 
@@ -15,9 +15,8 @@
 
 </div>
 
-Dabir (دبیر, "secretary") keeps your task list on the phone and lets you manage it the way you would with a
-person: *"Remind me tomorrow at 3 to call Mr. Sadri"*, *"Move everything from today to Saturday"*, *"What's left
-for this week?"*. It speaks Persian first, uses the Jalali calendar, and also works fully in English.
+Dabir keeps your task list on the phone and lets you manage it the way you would with a person: *"Remind me tomorrow at 3 to call Mr. Sadri"*, *"Move everything from today to Saturday"*, *"What's left
+for this week?"*. It works fully in Persian (with the Jalali calendar) and in English (with the Gregorian calendar).
 
 There is no server and no account. Dabir talks directly to any OpenAI-compatible API you choose (for example
 AvalAI), with your own key. Without a key, the task list, reminders and reports still work offline.
@@ -28,6 +27,7 @@ AvalAI), with your own key. Without a key, the task list, reminders and reports 
 |:---:|:---:|
 | <img src="docs/screenshots/home-en-light.png" width="260" alt="Today's tasks, light theme"> | <img src="docs/screenshots/home-en-dark.png" width="260" alt="Today's tasks, dark theme"> |
 | <img src="docs/screenshots/home-fa-light.png" width="260" alt="Today's tasks in Persian, light theme"> | <img src="docs/screenshots/report-en-dark.png" width="260" alt="Weekly report, dark theme"> |
+| <img src="docs/screenshots/settings-en-light.png" width="260" alt="Settings: language, calendar, first weekday and categories"> | <img src="docs/screenshots/settings-fa-dark.png" width="260" alt="Settings in Persian, dark theme"> |
 
 ## Features
 
@@ -39,8 +39,9 @@ AvalAI), with your own key. Without a key, the task list, reminders and reports 
 - **Morning brief and evening review**, and a **weekly report** with completed work by day and by category.
 - **Think with me**: a separate chat for planning out loud, with a stronger model.
 - **Notebook photos**: photograph a handwritten list and Dabir turns it into tasks.
-- **Persian voice on the phone**: replies are read aloud with an offline Piper voice (optional 67 MB download that continues in the background; save it as a file to install on another phone).
-- **Jalali or Gregorian calendar** with your choice of first weekday, Persian or English interface (it starts in your phone's language), light and dark themes.
+- **Voice on the phone, in Persian or English**: replies are read aloud with an offline Piper voice for the app's language (optional 67 MB download that continues in the background; save it as a file to install on another phone).
+- **Persian or English interface, Jalali or Gregorian calendar**, your choice of first weekday, and your own categories; light and dark themes.
+- **New-version notice**: when a new release is out, a notification links to its GitHub page (Dabir never installs anything by itself; you can turn this off).
 - **Private by design**: tasks stay on the phone; the API key is encrypted with the Android Keystore and left out
   of backups. Each AI call is logged locally so you can see your usage.
 
@@ -50,7 +51,7 @@ AvalAI), with your own key. Without a key, the task list, reminders and reports 
    and open it on your phone (allow installing from your browser or file manager when asked).
 2. Open **Settings → AI settings**, enter the base URL (default `https://api.avalai.ir/v1`), your API key and the
    model names, then tap **Test connection**.
-3. Optional: in **Settings**, download the Persian voice.
+3. Optional: in **Settings**, download the voice for your language.
 4. Follow the **Battery guide** once so your phone does not delay reminders.
 
 Each release lists the APK's SHA-256 and the signing certificate fingerprint:
