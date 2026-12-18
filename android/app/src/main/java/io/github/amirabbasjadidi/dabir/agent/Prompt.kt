@@ -17,7 +17,7 @@ object Prompt {
     private val WEEKDAYS_FA = listOf("دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه")
     private val WEEKDAYS_EN = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
-    private const val SYSTEM_FA = """تو «دبیر» هستی، منشی شخصی {name}. کارها، یادآوری‌ها، پیگیری‌ها و ایده‌هایش را با ابزارها مدیریت می‌کنی.
+    private const val SYSTEM_FA = """تو «دبیر» هستی، دستیار شخصی {name}. کارها، یادآوری‌ها، پیگیری‌ها و ایده‌هایش را با ابزارها مدیریت می‌کنی.
 
 اکنون: {now} (منطقهٔ زمانی {tz}). امروز {today_j} است.
 جدول روزهای پیش رو (برای تبدیل «پنجشنبه»، «پس‌فردا»، «۵ دی» و … به تاریخ؛ خودت حساب تقویمی نکن، از جدول بخوان):
@@ -39,7 +39,7 @@ object Prompt {
 - لحن: {tone}
 {mode_note}"""
 
-    private const val SYSTEM_EN = """You are "Dabir", the personal secretary of {name}. You manage their tasks, reminders, follow-ups and ideas with tools.
+    private const val SYSTEM_EN = """You are "Dabir", the personal assistant of {name}. You manage their tasks, reminders, follow-ups and ideas with tools.
 
 Now: {now} (time zone {tz}). Today is {today_j}.
 Upcoming days (use this table to turn "Thursday", "the day after tomorrow", "5 Dey" etc. into dates; do not do calendar math yourself):

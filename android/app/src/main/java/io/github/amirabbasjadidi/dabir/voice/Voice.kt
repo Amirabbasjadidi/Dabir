@@ -40,17 +40,17 @@ class Recorder(private val context: Context) {
 }
 
 /**
- * Spoken replies. Order: for Persian the on-device Piper voice when installed; then the phone's own voice when it
+ * Spoken replies. Order: the on-device Piper voice for the language when installed; then the phone's own voice when it
  * has the language. Returns false when nothing spoke (the reply is on screen anyway).
  */
-class Speaker(context: Context, private val piper: Piper) {
+class Speaker(context: Context, private val piper: (String) -> Piper) {
     private val appContext = context.applicationContext
     private var ready = false
     private val tts = TextToSpeech(appContext) { ready = it == TextToSpeech.SUCCESS }
 
     suspend fun speak(text: String, lang: String): Boolean {
         stop()
-        if (lang == "fa" && runCatching { piper.speak(text) }.getOrDefault(false)) return true
+        if (runCatching { piper(lang).speak(text) }.getOrDefault(false)) return true
         if (ready) {
             val locale = Locale.forLanguageTag(lang)
             if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
@@ -63,7 +63,7 @@ class Speaker(context: Context, private val piper: Piper) {
     }
 
     fun stop() {
-        piper.stop()
+        piper("fa").stop(); piper("en").stop()
         if (ready) tts.stop()
     }
 }

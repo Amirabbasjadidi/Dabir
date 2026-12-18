@@ -21,6 +21,7 @@ The Persian voice is a separate download (release `voice-fa-1` of this repositor
 | Component | Licence | Source |
 |---|---|---|
 | Piper voice `fa_IR-ganji_adabi-medium` | See the voice's model card (CC0-1.0 at the time of packaging) | https://huggingface.co/rhasspy/piper-voices |
+| Piper voice `en_US-ljspeech-medium` | LJ Speech dataset, public domain (model card at the time of packaging) | https://huggingface.co/rhasspy/piper-voices |
 | espeak-ng data (phonemizer data in the voice zip) | GPL-3.0 | https://github.com/espeak-ng/espeak-ng |
 
 ## Test-only

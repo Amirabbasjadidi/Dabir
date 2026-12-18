@@ -148,9 +148,19 @@ class Repository(private val db: AppDatabase, private val reminders: ReminderSin
         dao.categories().firstOrNull { it.id == id }?.let { dao.upsertCategories(listOf(it.copy(deletedAt = nowStamp()))) }
     }
 
-    /** First run: the default categories from the brief. */
-    suspend fun seedCategories(names: List<String>) {
-        if (dao.anyCategory() == 0) names.forEach { addCategory(it) }
+    /** First run: the default categories in the app's language. */
+    suspend fun seedCategories(lang: String) {
+        if (dao.anyCategory() == 0) DEFAULT_CATEGORIES.getValue(lang).forEach { addCategory(it) }
+    }
+
+    /** After a language change: default categories the user has not renamed follow the new language. */
+    suspend fun translateCategories(lang: String) {
+        val to = DEFAULT_CATEGORIES.getValue(lang)
+        val names = dao.categories().map { it.name }.toSet()
+        dao.categories().forEach { c ->
+            DEFAULT_CATEGORIES.values.firstNotNullOfOrNull { l -> l.indexOf(c.name).takeIf { it >= 0 } }
+                ?.let { i -> if (to[i] != c.name && to[i] !in names) renameCategory(c.id, to[i]) }
+        }
     }
 
     override suspend fun undo(u: Undo) {
@@ -163,3 +173,6 @@ class Repository(private val db: AppDatabase, private val reminders: ReminderSin
         dao.clearTasks(); dao.clearCategories()
     }
 }
+
+/** Default categories per language, index-aligned so a language change can translate them. */
+val DEFAULT_CATEGORIES = mapOf("fa" to listOf("کار", "شخصی"), "en" to listOf("Work", "Personal"))

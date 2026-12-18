@@ -94,9 +94,11 @@ fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, onAi: () -> U
             Chips(listOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY, java.time.DayOfWeek.MONDAY).map {
                 it.name to Dates.weekday(java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.nextOrSame(it)), p.persian)
             }, p.weekStart.name) { app.prefs.setWeekStart(java.time.DayOfWeek.valueOf(it)) }
+            CategorySettings()
             BriefSettings()
             AssistantSection(onAi)
             SectionTitle(stringResource(R.string.notifications))
+            SwitchRow(stringResource(R.string.update_notices), p.updateNotices, { app.prefs.setUpdateNotices(it) }, R.drawable.ic_bell)
             OutlinedButton(onClick = onBatteryGuide) { Text(stringResource(R.string.battery_guide)) }
         }
     }

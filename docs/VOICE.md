@@ -2,8 +2,9 @@
 
 When a command was spoken, Dabir answers aloud. Two voices are tried in order:
 
-1. **On-device Persian voice** (Persian only): a [Piper](https://github.com/rhasspy/piper) VITS voice run on the
-   phone by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Works offline, no cost per reply.
+1. **On-device voice for the app's language** (Persian or English): a [Piper](https://github.com/rhasspy/piper)
+   VITS voice run on the phone by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Works offline, no cost per
+   reply. Each language has its own download.
 2. **The phone's own text-to-speech** when it has the language (usually English; many phones have no Persian).
 
 If none can speak, the reply is still shown as text.
@@ -39,11 +40,20 @@ The voice is ~67 MB, so it is **not inside the APK**. Settings → Read replies 
 The zip is the sherpa-onnx `vits-piper-fa_IR-ganji_adabi-medium` model directory, repacked as zip (Android has no
 bzip2). Unpacking refuses entries that would escape the voice folder.
 
+## The English voice
+
+`en_US-ljspeech-medium` (LJ Speech dataset, public domain), from sherpa-onnx's `vits-piper-en_US-ljspeech-medium`,
+repacked as zip in the same layout: `dabir-voice-en-ljspeech.zip` on release `voice-en-1`, SHA-256
+`e4668c99ae0211b50219ace04b3748121161d87cd15ac4f9e71da6271fc736f2` (about 67 MB). It was picked for its clear
+licence; the other English Piper voices on sherpa-onnx come from datasets with unclear or non-commercial terms.
+Settings shows the voice of the current app language; both can be installed at once (`voice/current` for Persian,
+`voice/en` for English).
+
 ## Licences
 
 - sherpa-onnx: Apache-2.0. ONNX Runtime (inside its AAR): MIT.
 - espeak-ng data (phonemizer used by Piper voices, in the voice download): GPL-3.0.
-- Piper voice ganji_adabi: dataset CC0; Piper itself MIT.
+- Piper voice ganji_adabi: dataset CC0; Piper voice en_US ljspeech: dataset public domain; Piper itself MIT.
 
 All are compatible with Dabir's GPL-3.0. Voices without a clear licence are not offered.
 

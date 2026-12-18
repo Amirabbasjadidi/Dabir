@@ -15,6 +15,7 @@ import io.github.amirabbasjadidi.dabir.data.RoomConversations
 import io.github.amirabbasjadidi.dabir.data.RoomUsage
 import io.github.amirabbasjadidi.dabir.reminders.Briefs
 import io.github.amirabbasjadidi.dabir.reminders.Reminders
+import io.github.amirabbasjadidi.dabir.update.Updates
 import io.github.amirabbasjadidi.dabir.voice.Piper
 import io.github.amirabbasjadidi.dabir.widget.TodayWidget
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +38,9 @@ class DabirApp : Application() {
     lateinit var ai: Provider
     lateinit var agent: Agent
     val briefs by lazy { Briefs(this) }
-    val piper by lazy { Piper(this) }
+    private val voices by lazy { mapOf("fa" to Piper(this, "fa"), "en" to Piper(this, "en")) }
+    /** The on-device voice for [lang]. */
+    fun piper(lang: String): Piper = voices.getValue(if (lang == "fa") "fa" else "en")
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
@@ -53,11 +56,14 @@ class DabirApp : Application() {
         agent = Agent(ai, repo, RoomConversations(db.tasks()),
             profile = { prefs.state.value.let { Prompt.Profile(it.userName, it.lang, it.tone, it.vocabulary, ZoneId.systemDefault().id) } },
             thinkModel = { aiSettings.state.value.thinkModel }, morningTime = { prefs.state.value.morning })
-        scope.launch { repo.seedCategories(if (prefs.state.value.persian) listOf("کارخونه", "ماهگون", "شخصی") else listOf("Work", "Personal")) }
+        scope.launch { repo.seedCategories(prefs.state.value.lang) }
         briefs.schedule()
+        scope.launch { Updates.check(this@DabirApp) }
         // Keep the home-screen widget in step with every local change (and the language).
         scope.launch { repo.tasks.drop(1).collect { TodayWidget.refresh(this@DabirApp) } }
-        scope.launch { prefs.state.map { it.lang }.distinctUntilChanged().drop(1).collect { TodayWidget.refresh(this@DabirApp) } }
+        scope.launch {
+            prefs.state.map { it.lang }.distinctUntilChanged().drop(1).collect { repo.translateCategories(it); TodayWidget.refresh(this@DabirApp) }
+        }
     }
 
     companion object {
