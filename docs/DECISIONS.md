@@ -156,3 +156,6 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
     reminder dot (`design/logo.svg`, launcher `ic_launcher_foreground.xml`).
 61. **Screens with text fields pad for the keyboard** (`imePadding` before `verticalScroll`), so the focused field
     scrolls above the keyboard.
+62. **Logo changed again to a spiral notebook** (teal cover, white label, amber bookmark ribbon on a mint background),
+    replacing decision 60's letter mark at the owner's request. The launcher icon has a **monochrome layer**, so
+    Android 13+ themed icons tint it with the wallpaper colours.
