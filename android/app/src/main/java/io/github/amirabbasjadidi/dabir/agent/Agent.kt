@@ -40,7 +40,8 @@ data class AgentResult(
 
 /**
  * The assistant agent on the phone: system prompt, tools, a real tool loop, plans for voice/photo, and Undo.
- * Ported from the old server (docs/AGENT.md). mode: "apply" (text), "plan" (photo), "talk" (voice mode: asks, then applies), "think".
+ * Ported from the old server (docs/AGENT.md). mode: "apply" (text), "plan" (confirm card), "talk" (voice mode: asks, then
+ * applies), "chat" (photo chat: written, asks, then applies), "think".
  */
 class Agent(
     private val provider: Provider,
@@ -49,6 +50,8 @@ class Agent(
     private val profile: () -> Prompt.Profile,
     private val thinkModel: () -> String,
     private val morningTime: () -> String,
+    /** The model for turns that carry a photo (blank = the main model). */
+    private val visionModel: () -> String = { "" },
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val now: () -> LocalDateTime = { LocalDateTime.now(zone()) },
 ) {
@@ -66,13 +69,16 @@ class Agent(
 
     private fun runner() = ToolRunner(store, zone(), morningTime(), now)
 
-    suspend fun run(text: String, mode: String = "apply", conversationId: String? = null): AgentResult {
+    /** [image]: a photo the conversation is about. It is sent with every turn (the model sees it each time) but never stored. */
+    suspend fun run(text: String, mode: String = "apply", conversationId: String? = null, image: ByteArray? = null): AgentResult {
         val p = profile()
         val lang = if (p.lang == "fa") "fa" else "en"
         val history = conversationId?.let { conversations.load(it, if (mode == "think") 0 else COMMAND_IDLE_MS) }
         val convId = if (history != null) conversationId else UUID.randomUUID().toString()
         val cats = store.categories().map { it.name }
         val messages = mutableListOf(Provider.message("system", Prompt.system(p, now(), cats, mode)))
+        if (image != null) messages += Provider.imageMessage(Prompt.PHOTO_NOTE.getValue(lang), image, "image/jpeg")
+        val kept = messages.size
         messages += history.orEmpty()
         messages += Provider.message("user", text)
         val tools = runner()
@@ -81,7 +87,7 @@ class Agent(
         var reply = ""
         var nudged = false
         var model: String? = null
-        val chosen = if (mode == "think") thinkModel() else null
+        val chosen = if (mode == "think") thinkModel() else if (image != null) visionModel().ifBlank { null } else null
         for (round in 0 until MAX_ROUNDS) {
             val msg = try {
                 provider.chat(messages, Tools.SCHEMA, mode, chosen).also { model = it.second }.first
@@ -124,7 +130,7 @@ class Agent(
         }
         if (reply.isEmpty()) reply = actions.joinToString(if (lang == "fa") "؛ " else "; ") { it.summary }
             .ifEmpty { if (lang == "fa") "انجام شد." else "Done." }
-        conversations.save(convId!!, mode, trim(messages.drop(1)))
+        conversations.save(convId!!, mode, trim(messages.drop(kept)))
         var planId: String? = null
         if (mode == "plan") {
             val t = System.currentTimeMillis()

@@ -80,17 +80,7 @@ import kotlinx.coroutines.launch
 
 private enum class Busy { NONE, READING, THINKING }
 
-/** A proposal from a notebook photo: the lines read (editable), the agent's reply and the actions to confirm. */
-private class Proposal(transcript: String) {
-    var transcript by mutableStateOf(transcript)
-    var planId by mutableStateOf<String?>(null)
-    var reply by mutableStateOf("")
-    val actions = mutableStateListOf<Pair<String, Boolean>>() // summary, selected
-    var thinking by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-}
-
-/** Notebook photo -> JPEG of at most 1600 px on the long side, upright (handwriting reads fine at that size). */
+/** A photo -> JPEG of at most 1600 px on the long side, upright (handwriting reads fine at that size). */
 internal fun shrinkPhoto(context: Context, uri: Uri): File {
     val src = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw java.io.IOException("unreadable")
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -114,8 +104,8 @@ internal fun shrinkPhoto(context: Context, uri: Uri): File {
 }
 
 /**
- * The command bar at the bottom of the home screen: type a command (applied at once, with Undo), read a notebook photo
- * (confirmation card), or tap the microphone for the voice conversation ([VoiceMode]). Needs the AI key.
+ * The command bar at the bottom of the home screen: type a command (applied at once, with Undo), chat about a photo
+ * ([PhotoChat]), or tap the microphone for the voice conversation ([VoiceMode]). Needs the AI key.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,7 +116,7 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(Busy.NONE) }
     var conversation by remember { mutableStateOf<String?>(null) }
-    var proposal by remember { mutableStateOf<Proposal?>(null) }
+    var photo by remember { mutableStateOf<ByteArray?>(null) }
     val speaker = remember { app.speaker(context) }
     DisposableEffect(Unit) { onDispose { speaker.release() } }
     var voiceMode by remember { mutableStateOf(false) }
@@ -158,37 +148,14 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         }
     }
 
-    fun plan(pr: Proposal) {
-        pr.thinking = true; pr.error = null; pr.actions.clear(); pr.planId = null
-        scope.launch {
-            try {
-                val r = app.agent.run(pr.transcript, "plan", conversation)
-                conversation = r.conversationId
-                pr.planId = r.planId
-                pr.reply = r.reply
-                r.actions.forEach { pr.actions.add(it.summary to true) }
-                if (p.speak && pr.reply.isNotEmpty()) launch { speaker.say(pr.reply, p.lang) }
-            } catch (e: ProviderException) {
-                pr.error = err(e)
-            }
-            pr.thinking = false
-        }
-    }
-
     fun readPhoto(uri: Uri) {
         busy = Busy.READING
         scope.launch {
             try {
                 val jpeg = withContext(Dispatchers.IO) { shrinkPhoto(context, uri) }
-                val lines = try { app.ai.readImage(withContext(Dispatchers.IO) { jpeg.readBytes() }, p.lang) } finally { jpeg.delete() }
+                val bytes = try { withContext(Dispatchers.IO) { jpeg.readBytes() } } finally { jpeg.delete() }
                 busy = Busy.NONE
-                if (lines.isBlank()) { snackbar.showSnackbar(res.getString(R.string.photo_nothing), withDismissAction = true); return@launch }
-                val pr = Proposal(lines)
-                proposal = pr
-                plan(pr)
-            } catch (e: ProviderException) {
-                busy = Busy.NONE
-                snackbar.showSnackbar(err(e), withDismissAction = true)
+                photo = bytes
             } catch (e: java.io.IOException) {
                 busy = Busy.NONE
                 snackbar.showSnackbar(res.getString(R.string.photo_unreadable), withDismissAction = true)
@@ -257,43 +224,6 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
     }
     if (voiceMode) VoiceMode(app) { voiceMode = false }
 
-    proposal?.let { pr ->
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { speaker.stop(); proposal = null }, sheetState = sheet) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.space4, vertical = Dimens.space2),
-                verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
-                Text(stringResource(R.string.confirm_title), style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(pr.transcript, { pr.transcript = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.transcript)) },
-                    minLines = 2)
-                if (pr.thinking) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(stringResource(R.string.thinking), style = MaterialTheme.typography.bodySmall)
-                }
-                pr.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (!pr.thinking && pr.reply.isNotEmpty()) Text(pr.reply, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodyLarge)
-                pr.actions.forEachIndexed { i, (summary, on) ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = Dimens.tap), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(on, { pr.actions[i] = summary to it })
-                        Text(summary, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                    OutlinedButton(onClick = { plan(pr) }, enabled = !pr.thinking && pr.transcript.isNotBlank()) { Text(stringResource(R.string.replan)) }
-                    val selected = pr.actions.withIndex().filter { it.value.second }.map { it.index }
-                    if (pr.actions.isEmpty()) {
-                        Button(onClick = { speaker.stop(); proposal = null }, enabled = !pr.thinking) { Text(stringResource(R.string.ok)) }
-                    } else Button(onClick = {
-                        val id = pr.planId ?: return@Button
-                        proposal = null
-                        scope.launch {
-                            val (applied, undo) = app.agent.apply(id, selected.toSet())
-                            undoable(res.getString(R.string.applied, io.github.amirabbasjadidi.dabir.core.Dates.digits(applied.size.toString(), p.persian)), undo)
-                        }
-                    }, enabled = !pr.thinking && pr.planId != null && selected.isNotEmpty()) { Text(stringResource(R.string.apply)) }
-                    TextButton(onClick = { speaker.stop(); proposal = null }) { Text(stringResource(R.string.cancel)) }
-                }
-            }
-        }
-    }
+
+    photo?.let { PhotoChat(app, it) { photo = null } }
 }

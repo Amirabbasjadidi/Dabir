@@ -91,10 +91,12 @@ private class Done(val summary: String, val undo: Undo) { var undone by mutableS
  * The full-screen voice conversation: listen until the user stops talking, transcribe, let the agent answer ("talk"
  * mode: it asks before changing anything and acts on "yes"), speak the answer, listen again. Half-duplex, so the
  * reply never hears itself; tap the orb to cut a reply short. Changes show below with Undo.
+ * From the photo chat it gets the [image] and the chat's [conversation], and reports each turn through [onTurn].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VoiceMode(app: DabirApp, onClose: () -> Unit) {
+fun VoiceMode(app: DabirApp, image: ByteArray? = null, conversation: String? = null,
+              onTurn: (conversation: String, heard: String, reply: String, undo: Undo?) -> Unit = { _, _, _, _ -> }, onClose: () -> Unit) {
     val context = LocalContext.current
     val p by app.prefs.state.collectAsState()
     val listener = remember { Listener() }
@@ -104,7 +106,7 @@ fun VoiceMode(app: DabirApp, onClose: () -> Unit) {
     var heard by remember { mutableStateOf("") }
     var reply by remember { mutableStateOf("") }
     var note by remember { mutableStateOf<String?>(null) }
-    var conversation by remember { mutableStateOf<String?>(null) }
+    var conversation by remember { mutableStateOf(conversation) }
     val done = remember { mutableStateListOf<Done>() }
     var info by remember { mutableStateOf(false) }
     var voices by remember { mutableStateOf(false) }
@@ -140,8 +142,9 @@ fun VoiceMode(app: DabirApp, onClose: () -> Unit) {
                 val text = app.ai.transcribe(audio, "voice.wav", "audio/wav", p.lang, p.vocabulary.joinToString("، "))
                 if (text.isBlank()) continue
                 heard = text; reply = ""
-                val r = app.agent.run(text, "talk", conversation)
+                val r = app.agent.run(text, "talk", conversation, image)
                 conversation = r.conversationId
+                onTurn(r.conversationId, text, r.reply, r.undo)
                 reply = r.reply
                 r.undo?.let { u -> done.add(0, Done(r.actions.joinToString(if (p.persian) "؛ " else "; ") { it.summary }.ifEmpty { r.reply }, u)) }
             } catch (e: ProviderException) {
@@ -153,12 +156,8 @@ fun VoiceMode(app: DabirApp, onClose: () -> Unit) {
         }
     }
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
-        val dialogView = LocalView.current
-        LaunchedEffect(window, light) { window?.let { WindowCompat.getInsetsController(it, dialogView).isAppearanceLightStatusBars = light } }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    FullScreen(onClose) {
+        run {
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(Dimens.space3), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     IconAction(R.drawable.ic_info, stringResource(R.string.vm_info), { info = true })
@@ -215,8 +214,20 @@ fun VoiceMode(app: DabirApp, onClose: () -> Unit) {
     }
 }
 
+/** A full-screen dialog over the app, with status-bar icons that suit the theme. */
 @Composable
-private fun RoundButton(icon: Int, label: String, active: Boolean, onClick: () -> Unit) {
+internal fun FullScreen(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+        val dialogView = LocalView.current
+        LaunchedEffect(window, light) { window?.let { WindowCompat.getInsetsController(it, dialogView).isAppearanceLightStatusBars = light } }
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() }
+    }
+}
+
+@Composable
+internal fun RoundButton(icon: Int, label: String, active: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = CircleShape, color = if (active) c.errorContainer else c.surfaceVariant, modifier = Modifier.size(64.dpx)) {
         Box(contentAlignment = Alignment.Center) { Ic(icon, label, tint = if (active) c.onErrorContainer else c.onSurfaceVariant) }
@@ -268,7 +279,7 @@ fun VoiceChoice(app: DabirApp) {
         Row(Modifier.fillMaxWidth().heightIn(min = Dimens.tap).selectable(v.id == p.voice, role = Role.RadioButton) { app.prefs.setVoice(lang, v.id) },
             verticalAlignment = Alignment.CenterVertically) {
             RadioButton(v.id == p.voice, null)
-            Text(v.name, Modifier.weight(1f).padding(start = Dimens.space2), style = MaterialTheme.typography.bodyLarge)
+            Text(v.label(lang), Modifier.weight(1f).padding(start = Dimens.space2), style = MaterialTheme.typography.bodyLarge)
             IconButton(onClick = {
                 trying = v.id; message = null
                 scope.launch {
@@ -280,9 +291,9 @@ fun VoiceChoice(app: DabirApp) {
                     trying = null
                 }
             }, enabled = trying == null && app.ai.configured, modifier = Modifier.size(Dimens.tap)) {
-                Ic(R.drawable.ic_play, stringResource(R.string.voice_try, v.name))
+                Ic(R.drawable.ic_play, stringResource(R.string.voice_try, v.label(lang)))
             }
-            if (v.custom) IconAction(R.drawable.ic_trash_2, stringResource(R.string.voice_delete, v.name), {
+            if (v.custom) IconAction(R.drawable.ic_trash_2, stringResource(R.string.voice_delete, v.label(lang)), {
                 app.prefs.setCustomVoices(p.customVoices - v)
             })
         }

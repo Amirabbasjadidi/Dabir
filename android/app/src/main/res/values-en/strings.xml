@@ -101,12 +101,7 @@
     <string name="send">Send</string>
     <string name="thinking">Thinking…</string>
     <string name="mic_needed">Recording needs microphone permission.</string>
-    <string name="confirm_title">Confirm</string>
-    <string name="transcript">What you said</string>
-    <string name="replan">Understand again</string>
-    <string name="apply">Apply</string>
     <string name="nothing_to_apply">No changes were proposed.</string>
-    <string name="applied">%1$s changes applied.</string>
     <string name="speak_replies">Read replies aloud</string>
     <string name="voice">Voice</string>
     <string name="voice_ready">The English voice is ready.</string>
@@ -117,7 +112,7 @@
     <string name="tone_short">Short</string>
     <string name="tone_friendly">Friendly</string>
     <string name="vocabulary">Vocabulary (names and brands, one per line)</string>
-    <string name="photo">Notebook photo</string>
+    <string name="photo">Photo</string>
     <string name="photo_reading">Reading the photo…</string>
     <string name="weekly_report">Weekly report</string>
     <string name="clear_chat">Clear conversation</string>
@@ -142,11 +137,10 @@
     <string name="report_by_category">By category</string>
     <string name="report_day">%1$s: %2$s done</string>
     <string name="brief_times">Times</string>
-    <string name="notebook_photo">Notebook photo</string>
+    <string name="notebook_photo">Send a photo</string>
     <string name="take_photo">Take a photo</string>
     <string name="choose_photo">Choose from gallery</string>
     <string name="reading_photo">Reading the photo…</string>
-    <string name="photo_nothing">No readable text was found in the photo.</string>
     <string name="photo_unreadable">This photo could not be opened.</string>
     <string name="think_with_me">Think with me</string>
     <string name="new_chat">New conversation</string>
@@ -239,4 +233,9 @@
     <string name="voice_delete">Delete %1$s</string>
     <string name="ai_tts_model">OpenAI voice model</string>
     <string name="ai_eleven_model">ElevenLabs voice model</string>
+    <string name="photo_chat">Photo chat</string>
+    <string name="photo_hint">Tell me what to do with this photo, or ask about it. Tap the microphone to talk.</string>
+    <string name="photo_suggest_tasks">Add the tasks on this page</string>
+    <string name="photo_suggest_what">What does this photo say?</string>
+    <string name="type_message">Message…</string>
 </resources>

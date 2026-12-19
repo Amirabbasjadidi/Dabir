@@ -4,14 +4,18 @@ package io.github.amirabbasjadidi.dabir.voice
  * An AI voice for spoken replies. [eleven] voices go to the ElevenLabs model, the others (marin, cedar) to the
  * OpenAI speech model; both through the provider's /audio/speech. [lang] is where it is listed ("" = both).
  */
-data class Voice(val id: String, val name: String, val lang: String, val eleven: Boolean = true, val custom: Boolean = false)
+data class Voice(val id: String, val name: String, val lang: String, val eleven: Boolean = true, val custom: Boolean = false,
+                 val nameFa: String? = null) {
+    /** The name in the app's language (only the shared voices have both). */
+    fun label(lang: String) = if (lang == "fa") nameFa ?: name else name
+}
 
 object Voices {
     /** Persian ElevenLabs voices chosen by the user; English ones are ElevenLabs "Infinity" voices (the old default
      *  voices expire on 2026-12-31). */
     val BUILT_IN = listOf(
-        Voice("marin", "Marin", "", eleven = false),
-        Voice("cedar", "Cedar", "", eleven = false),
+        Voice("marin", "Marin", "", eleven = false, nameFa = "مارین"),
+        Voice("cedar", "Cedar", "", eleven = false, nameFa = "سدار"),
         Voice("zagI4JNTfBvHyoNxaZWj", "آیلین", "fa"),
         Voice("01Hje9fLgarTAqnLKNEK", "میترا", "fa"),
         Voice("r1cYfgOxuf5xxbibU2hI", "پیمان", "fa"),

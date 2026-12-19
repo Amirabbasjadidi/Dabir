@@ -154,6 +154,26 @@ class AgentTest {
         assertTrue(mock.requests.last()["messages"].toString().contains("یه سؤال دارم"))
     }
 
+    @Test fun photoGoesWithEveryTurnButIsNeverStored() = runBlocking {
+        val cfg = AiConfig(baseUrl = server.url("/v1").toString(), timeoutSec = 5)
+        val photoAgent = Agent(Provider({ cfg }, { "k" }), store, conversations,
+            profile = { Prompt.Profile("سارا", lang, "friendly", listOf(), "Asia/Tehran") },
+            thinkModel = { "gpt-6.1-sol" }, morningTime = { "08:00" }, visionModel = { "vision-x" }, now = { now })
+        val jpeg = byteArrayOf(1, 2, 3)
+        mock.script += MockAi.say("دو کار دیدم: خرید شیر و زنگ به کیان. اضافه کنم؟")
+        val first = photoAgent.run("کارهای این صفحه را اضافه کن", "chat", null, jpeg)
+        mock.script += MockAi.say("باشه.")
+        photoAgent.run("آره", "chat", first.conversationId, jpeg)
+        assertEquals(2, mock.requests.size)
+        mock.requests.forEach {
+            assertEquals("vision-x", it["model"].toString().trim('"'))
+            assertTrue(it["messages"].toString().contains("data:image/jpeg;base64,AQID"))
+        }
+        assertTrue(mock.requests[1]["messages"].toString().contains("کارهای این صفحه را اضافه کن")) // the chat continues
+        assertTrue(conversations.saved.values.none { it.toString().contains("image_url") })
+        assertTrue(Prompt.system(Prompt.Profile("", "fa", "friendly", listOf(), "UTC"), now, listOf(), "chat").contains("انجام بدم؟"))
+    }
+
     @Test fun englishPrompt() = runBlocking {
         lang = "en"
         agent.run("add call Daniel tomorrow at 3")

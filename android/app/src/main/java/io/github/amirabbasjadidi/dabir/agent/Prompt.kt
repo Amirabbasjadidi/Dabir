@@ -74,6 +74,21 @@ Rules:
             "\"sure\", \"go ahead\"). If they correct something while agreeing, apply it with the correction. If they said up front to " +
             "just do it, do not ask. Keep replies short and conversational; for long lists say only the first few items.",
     )
+    val CHAT_NOTE = mapOf(
+        "fa" to "این یک گفت‌وگوی نوشتاری دربارهٔ عکسی است که کاربر فرستاده. به سؤال‌هایش دربارهٔ عکس جواب بده. قبل از هر تغییر " +
+            "(افزودن، جابه‌جایی، تیک زدن، حذف) فهرست کوتاه کارهایی را که می‌کنی بنویس و بپرس «انجام بدم؟»؛ فقط وقتی کاربر در پیام " +
+            "بعدی موافقت کرد انجامش بده، با هر اصلاحی که گفت. اگر از اول صریحاً گفت «بدون پرسیدن ثبت کن»، بپرس نکن.",
+        "en" to "This is a written chat about a photo the user shared. Answer their questions about it. Before any change (add, move, " +
+            "complete, delete) list briefly what you will do and ask \"Shall I?\"; make the change only when the user agrees in the next " +
+            "message, with any correction they give. If they said up front to just do it, do not ask.",
+    )
+    /** Sent with the photo itself, before the conversation. */
+    val PHOTO_NOTE = mapOf(
+        "fa" to "این عکسی است که کاربر فرستاده و گفت‌وگو دربارهٔ آن است (مثلاً صفحه‌ای از دفترچه، فهرست، رسید یا هر چیز دیگر). " +
+            "متن‌هایش را دقیق بخوان و چیزی از خودت به آن اضافه نکن.",
+        "en" to "This is the photo the user shared; the conversation is about it (a notebook page, a list, a receipt or anything " +
+            "else). Read its text exactly and add nothing of your own.",
+    )
     val THINK_NOTE = mapOf(
         "fa" to "حالت «با من فکر کن»: هم‌فکری کن، اولویت‌بندی پیشنهاد بده، و فقط اگر کاربر صریحاً خواست چیزی را تغییر بده. پاسخ می‌تواند کمی بلندتر باشد.",
         "en" to "\"Think with me\" mode: help the user think, suggest priorities, and change things only if explicitly asked. Replies may be a little longer.",
@@ -107,7 +122,7 @@ Rules:
 
     fun system(p: Profile, now: LocalDateTime, categories: List<String>, mode: String): String {
         val lang = if (p.lang == "fa") "fa" else "en"
-        val note = when (mode) { "plan" -> PLAN_NOTE.getValue(lang); "talk" -> TALK_NOTE.getValue(lang); "think" -> THINK_NOTE.getValue(lang); else -> "" }
+        val note = when (mode) { "plan" -> PLAN_NOTE.getValue(lang); "talk" -> TALK_NOTE.getValue(lang); "chat" -> CHAT_NOTE.getValue(lang); "think" -> THINK_NOTE.getValue(lang); else -> "" }
         val sep = if (lang == "fa") "، " else ", "
         return (if (lang == "fa") SYSTEM_FA else SYSTEM_EN)
             .replace("{name}", p.name.ifBlank { if (lang == "fa") "کاربر" else "the user" })

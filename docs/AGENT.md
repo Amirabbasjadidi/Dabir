@@ -8,8 +8,8 @@ OpenAI-compatible API directly with the key the user entered in Settings → AI 
 | Input | Mode | Applied? |
 |---|---|---|
 | Typed command | `apply` | Yes, at once. The snackbar offers Undo (one undo for everything the command changed). |
-| Voice | transcribe → `plan` | No: a confirmation card shows the transcript and the proposed actions (each with a checkbox). "Apply" runs the selected ones and offers Undo. Editing the transcript re-plans. |
-| Notebook photo | vision model reads the lines → `plan` | Same confirmation card. |
+| Voice chat | transcribe → `talk` | After the user says yes: the agent asks first, then applies; each change shows with Undo. |
+| Photo chat | the photo goes with every turn → `chat` (typed) or `talk` (voice) | Same as voice chat: asks, then applies on "yes", with Undo. The photo is sent to the vision model each turn and never stored. |
 | Think with me | `think` | Uses the think model; changes only when explicitly asked (with Undo). |
 
 In plan mode the tools validate their arguments but change nothing; the confirmed plan is run again for real.
