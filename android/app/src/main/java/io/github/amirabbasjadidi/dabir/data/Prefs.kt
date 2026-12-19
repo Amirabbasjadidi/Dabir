@@ -5,6 +5,8 @@ import androidx.core.content.edit
 import io.github.amirabbasjadidi.dabir.core.CalendarKind
 import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.ui.theme.ThemeMode
+import io.github.amirabbasjadidi.dabir.voice.Voice
+import io.github.amirabbasjadidi.dabir.voice.Voices
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.DayOfWeek
@@ -18,8 +20,11 @@ class Prefs(context: Context) {
         val userName: String, val tone: String, val morning: String, val evening: String, val briefs: Boolean,
         val vocabulary: List<String>, val speak: Boolean, val weekStart: DayOfWeek,
         val updateNotices: Boolean,
+        /** Spoken replies: "device" (Piper or the phone's voice, free) or "ai" (an AI voice through the provider, paid). */
+        val voiceEngine: String, val voices: Map<String, String>, val customVoices: List<Voice>,
     ) {
         val persian get() = lang == "fa"
+        val voice get() = voices[lang] ?: Voices.DEFAULT.getValue(if (persian) "fa" else "en")
     }
 
     private val _state = MutableStateFlow(read())
@@ -39,6 +44,9 @@ class Prefs(context: Context) {
         weekStart = sp.getString("weekStart", null)?.let(DayOfWeek::valueOf)
             ?: Dates.weekStart(CalendarKind.valueOf(sp.getString("calendar", CalendarKind.JALALI.name)!!)),
         updateNotices = sp.getBoolean("updateNotices", true),
+        voiceEngine = sp.getString("voiceEngine", "device")!!,
+        voices = listOf("fa", "en").mapNotNull { l -> sp.getString("voice_$l", null)?.let { l to it } }.toMap(),
+        customVoices = Voices.decode(sp.getString("customVoices", "")!!),
     )
 
     private fun update(block: android.content.SharedPreferences.Editor.() -> Unit) {
@@ -52,6 +60,9 @@ class Prefs(context: Context) {
     }
     fun setSpeak(on: Boolean) = update { putBoolean("speak", on) }
     fun setUpdateNotices(on: Boolean) = update { putBoolean("updateNotices", on) }
+    fun setVoiceEngine(e: String) = update { putString("voiceEngine", e) }
+    fun setVoice(lang: String, id: String) = update { putString("voice_$lang", id) }
+    fun setCustomVoices(v: List<Voice>) = update { putString("customVoices", Voices.encode(v)) }
     fun setTheme(t: ThemeMode) = update { putString("theme", t.name) }
     fun setCalendar(c: CalendarKind) = update { putString("calendar", c.name) }
     fun setWeekStart(d: DayOfWeek) = update { putString("weekStart", d.name) }

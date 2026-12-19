@@ -135,10 +135,10 @@ class Piper(private val context: Context, val lang: String) {
         }
     }
 
-    /** Speaks [text]; false when no voice is installed or it produced nothing. */
-    suspend fun speak(text: String): Boolean {
-        val (samples, rate) = synthesize(text) ?: return false
-        if (samples.isEmpty()) return false
+    /** Starts speaking [text]; returns how long it lasts in ms, 0 when no voice is installed or it produced nothing. */
+    suspend fun speak(text: String): Long {
+        val (samples, rate) = synthesize(text) ?: return 0
+        if (samples.isEmpty()) return 0
         stop()
         val t = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
@@ -151,7 +151,7 @@ class Piper(private val context: Context, val lang: String) {
         t.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
         t.play()
         track = t
-        return true
+        return samples.size * 1000L / rate
     }
 
     fun stop() {

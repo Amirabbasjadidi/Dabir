@@ -108,6 +108,8 @@ fun AiSettingsScreen(onBack: () -> Unit) {
             field(R.string.ai_think_model, c.thinkModel, { c = c.copy(thinkModel = it) })
             field(R.string.ai_stt_model, c.sttModel, { c = c.copy(sttModel = it) })
             field(R.string.ai_vision_model, c.visionModel, { c = c.copy(visionModel = it) })
+            field(R.string.ai_tts_model, c.ttsModel, { c = c.copy(ttsModel = it) })
+            field(R.string.ai_eleven_model, c.elevenModel, { c = c.copy(elevenModel = it) })
             Text(stringResource(R.string.ai_vision_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             field(R.string.ai_timeout_sec, timeout, { timeout = it.filter(Char::isDigit) }, number = true)
             field(R.string.ai_fallback_after, fallbackAfter, { fallbackAfter = it.filter(Char::isDigit) }, number = true)
@@ -156,7 +158,7 @@ fun AssistantSection(onAi: () -> Unit) {
         app.prefs.setProfile(p.userName, it, p.vocabulary)
     }
     SwitchRow(stringResource(R.string.speak_replies), p.speak, { app.prefs.setSpeak(it) }, R.drawable.ic_volume_2)
-    if (p.speak) VoiceSection(app)
+    if (p.speak) VoiceChoice(app)
     var vocab by remember { mutableStateOf(p.vocabulary.joinToString("\n")) }
     OutlinedTextField(vocab, { vocab = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.vocabulary)) }, minLines = 3)
     val words = vocab.lines().map { it.trim() }.filter { it.isNotEmpty() }

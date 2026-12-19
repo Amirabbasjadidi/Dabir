@@ -1,6 +1,32 @@
-# Spoken replies (text to speech)
+# Voice chat and spoken replies
 
-When a command was spoken, Dabir answers aloud. Two voices are tried in order:
+## Voice chat
+
+Tapping the mic opens a full-screen conversation (`ui/VoiceMode.kt`). It is half-duplex, so a reply never hears
+itself:
+
+1. **Listen.** `Listener` records 16 kHz mono PCM; `Vad` calibrates on 200 ms of room noise, starts after 80 ms of
+   voice, keeps 300 ms before it, and ends after 1.1 s of quiet. Sounds shorter than 350 ms are dropped.
+2. **Transcribe** the WAV with the speech-to-text model.
+3. **Agent, mode "talk".** Changes are real (with Undo chips on screen), but the prompt makes the agent say what it
+   will do and ask first, and act on the next "yes" (including a correction said with it). The conversation is
+   kept between turns. `TalkTest` checks this against the real model when `AVALAI_API_KEY` is set.
+4. **Speak** the reply (below), then listen again. Tapping the orb cuts a reply short; mute releases the microphone;
+   leaving the app closes the screen.
+
+## Reply voices
+
+Settings → Read replies aloud → **AI voice** or **Device voice (free)**.
+
+**AI voices** go through the user's AI service and cost per reply. ElevenLabs voices use `POST /audio/speech`
+(model `eleven_v4`, changeable in AI settings; `eleven_v4_turbo` is about twice as fast). OpenAI's marin and cedar use
+an audio chat completion with `gpt-audio-1.5`, because AvalAI's `/audio/speech` rejects gpt-audio (checked 2026-12-19).
+Built in: the user's Persian ElevenLabs voices (Aylin, Mitra, Peyman, Aran, studio man) and ElevenLabs "Infinity"
+voices for English (the old default voices expire on 2026-12-31). Any ElevenLabs voice can be added by its link or
+id. On 2026-12-19 every built-in voice worked through AvalAI except Mitra (HTTP 503 with every model). When an AI
+voice fails, the device voice reads the reply.
+
+**Device voices**, tried in order:
 
 1. **On-device voice for the app's language** (Persian or English): a [Piper](https://github.com/rhasspy/piper)
    VITS voice run on the phone by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Works offline, no cost per

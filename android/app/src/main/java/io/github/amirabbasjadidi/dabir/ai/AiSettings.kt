@@ -13,6 +13,9 @@ data class AiConfig(
     val thinkModel: String = "gpt-6.1-sol",
     val sttModel: String = "gpt-4o-mini-transcribe",
     val visionModel: String = "gpt-6-luna", // reads images on AvalAI (checked 2026-12-18); "Test photo reading" checks others
+    /** Text to speech for the AI voices: OpenAI voices (marin, cedar) and ElevenLabs voices use different models. */
+    val ttsModel: String = "gpt-audio-1.5",
+    val elevenModel: String = "eleven_v4",
     val timeoutSec: Int = 60,
     val fallbackAfterSec: Int = 8,
 ) {
@@ -31,6 +34,7 @@ class AiSettings(context: Context) {
             baseUrl = sp.getString("baseUrl", d.baseUrl)!!, mainModel = sp.getString("mainModel", d.mainModel)!!,
             fallbackModel = sp.getString("fallbackModel", d.fallbackModel)!!, thinkModel = sp.getString("thinkModel", d.thinkModel)!!,
             sttModel = sp.getString("sttModel", d.sttModel)!!, visionModel = sp.getString("visionModel", d.visionModel)!!,
+            ttsModel = sp.getString("ttsModel", d.ttsModel)!!, elevenModel = sp.getString("elevenModel", d.elevenModel)!!,
             timeoutSec = sp.getInt("timeoutSec", d.timeoutSec), fallbackAfterSec = sp.getInt("fallbackAfterSec", d.fallbackAfterSec),
         )
     }
@@ -40,6 +44,7 @@ class AiSettings(context: Context) {
             putString("baseUrl", c.baseUrl.trim().trimEnd('/')); putString("mainModel", c.mainModel.trim())
             putString("fallbackModel", c.fallbackModel.trim()); putString("thinkModel", c.thinkModel.trim())
             putString("sttModel", c.sttModel.trim()); putString("visionModel", c.visionModel.trim())
+            putString("ttsModel", c.ttsModel.trim()); putString("elevenModel", c.elevenModel.trim())
             putInt("timeoutSec", c.timeoutSec.coerceIn(10, 300)); putInt("fallbackAfterSec", c.fallbackAfterSec.coerceIn(2, 60))
         }
         _state.value = read()

@@ -177,3 +177,12 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
     GitHub API for the latest release; if its `vX.Y.Z` tag is newer, it posts one notification per version that
     opens the release page. The app downloads and installs nothing (Play Protect flags apps that install APKs).
     A Settings switch turns it off; debug builds never check.
+69. **Voice chat instead of push-to-talk.** The mic opens a full-screen, hands-free conversation: on-device
+    end-of-speech detection, transcription, the agent in "talk" mode, the reply spoken, then listening again. The
+    agent asks before changing anything and acts on "yes"; changes are applied directly with Undo (no plan card).
+    It is half-duplex (no barge-in by voice) to avoid echo; tap to interrupt. The OpenAI Realtime API would be
+    closer to ChatGPT's voice mode but AvalAI does not offer it (checked 2026-12-19). Notebook photos keep the
+    plan card.
+70. **AI voices are optional and paid.** Spoken replies use either the free device voice (Piper / phone) or an AI
+    voice through the user's own AI service (ElevenLabs via `/audio/speech`, OpenAI marin/cedar via an audio chat
+    completion). Users can add ElevenLabs voices by link; no ElevenLabs key is needed, the provider proxies it.

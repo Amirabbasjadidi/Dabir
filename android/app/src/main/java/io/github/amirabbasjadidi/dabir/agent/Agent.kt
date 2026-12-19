@@ -40,7 +40,7 @@ data class AgentResult(
 
 /**
  * The assistant agent on the phone: system prompt, tools, a real tool loop, plans for voice/photo, and Undo.
- * Ported from the old server (docs/AGENT.md). mode: "apply" (text), "plan" (voice/photo), "think" (think-with-me).
+ * Ported from the old server (docs/AGENT.md). mode: "apply" (text), "plan" (photo), "talk" (voice mode: asks, then applies), "think".
  */
 class Agent(
     private val provider: Provider,

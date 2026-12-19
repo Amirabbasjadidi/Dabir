@@ -1,69 +1,189 @@
 package io.github.amirabbasjadidi.dabir.voice
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaPlayer
 import android.media.MediaRecorder
-import android.os.Build
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Locale
+import kotlin.math.max
+import kotlin.math.sqrt
 
-/** Push-to-talk recording: AAC in an MP4 container (accepted by the transcription API as audio/mp4). */
-class Recorder(private val context: Context) {
-    private var rec: MediaRecorder? = null
-    private var started = 0L
-    val file = File(context.cacheDir, "voice.m4a")
+/**
+ * End-of-speech detection on 20 ms frames of 16-bit audio: calibrates on the room noise first, starts after 80 ms of
+ * voice, ends after [silenceMs] of quiet. Speech shorter than [minSpeechMs] (a cough, a door) is dropped.
+ */
+class Vad(private val frameMs: Int = 20, private val silenceMs: Int = 1100, private val minSpeechMs: Int = 350,
+          private val maxMs: Int = 60_000, private val floor: Double = 300.0) {
+    enum class Event { QUIET, START, SPEECH, DISCARD, END }
 
-    fun start() {
-        stop()
-        file.delete()
-        rec = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()).apply {
-            setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-            setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            setAudioSamplingRate(16000)
-            setAudioEncodingBitRate(48000)
-            setOutputFile(file.absolutePath)
-            prepare()
-            start()
+    private var frames = 0
+    private var noise = 0.0
+    private var voiced = 0
+    private var speaking = false
+    private var speech = 0
+    private var silent = 0
+
+    fun feed(rms: Double): Event {
+        frames++
+        if (frames <= 10) { noise = max(noise, rms); return Event.QUIET }
+        val loud = rms > max(noise * 2.5, floor)
+        if (!speaking) {
+            if (loud) voiced++ else { voiced = 0; noise = noise * 0.95 + rms * 0.05 }
+            if (voiced < 4) return Event.QUIET
+            speaking = true; speech = voiced; silent = 0
+            return Event.START
         }
-        started = System.currentTimeMillis()
+        speech++
+        silent = if (loud) 0 else silent + 1
+        if (silent * frameMs < silenceMs && speech * frameMs < maxMs) return Event.SPEECH
+        speaking = false; voiced = 0
+        return if ((speech - silent) * frameMs < minSpeechMs) Event.DISCARD else Event.END
     }
+}
 
-    /** The recording, or null when it was too short to hold any words. */
-    fun stop(): File? {
-        val r = rec ?: return null
-        rec = null
-        val ok = runCatching { r.stop() }.isSuccess
-        r.release()
-        return if (ok && System.currentTimeMillis() - started > 600 && file.length() > 0) file else null
+/** 16-bit mono PCM → a WAV file. */
+fun wav(pcm: ByteArray, rate: Int): ByteArray = ByteBuffer.allocate(44 + pcm.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+    put("RIFF".toByteArray()); putInt(36 + pcm.size); put("WAVE".toByteArray())
+    put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(1); putInt(rate); putInt(rate * 2); putShort(2); putShort(16)
+    put("data".toByteArray()); putInt(pcm.size); put(pcm)
+}.array()
+
+/** Listens on the microphone until the user has said something and stopped; [level] (0..1) drives the orb. */
+class Listener {
+    private val _level = MutableStateFlow(0f)
+    val level: StateFlow<Float> = _level
+
+    /** A WAV of one utterance. Cancel the coroutine to stop listening. Needs RECORD_AUDIO. */
+    @SuppressLint("MissingPermission")
+    suspend fun listen(): ByteArray = withContext(Dispatchers.IO) {
+        val rate = 16000
+        val frame = 320 // 20 ms
+        val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT, max(AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), frame * 20))
+        check(rec.state == AudioRecord.STATE_INITIALIZED) { "microphone unavailable" }
+        val vad = Vad()
+        val buf = ShortArray(frame)
+        val pre = ArrayDeque<ByteArray>() // 300 ms before the voice starts, so the first syllable is not cut
+        val out = ByteArrayOutputStream()
+        rec.startRecording()
+        try {
+            while (isActive) {
+                val n = rec.read(buf, 0, frame)
+                if (n <= 0) continue
+                var sum = 0.0
+                for (i in 0 until n) sum += buf[i].toDouble() * buf[i]
+                val rms = sqrt(sum / n)
+                _level.value = (rms / 4000).toFloat().coerceIn(0f, 1f)
+                val bytes = ByteBuffer.allocate(n * 2).order(ByteOrder.LITTLE_ENDIAN).apply { asShortBuffer().put(buf, 0, n) }.array()
+                when (vad.feed(rms)) {
+                    Vad.Event.QUIET -> { pre.addLast(bytes); if (pre.size > 15) pre.removeFirst() }
+                    Vad.Event.START -> { pre.forEach(out::write); pre.clear(); out.write(bytes) }
+                    Vad.Event.SPEECH -> out.write(bytes)
+                    Vad.Event.DISCARD -> out.reset()
+                    Vad.Event.END -> return@withContext wav(out.toByteArray(), rate)
+                }
+            }
+            throw CancellationException()
+        } finally {
+            runCatching { rec.stop() }
+            rec.release()
+            _level.value = 0f
+        }
     }
 }
 
 /**
- * Spoken replies. Order: the on-device Piper voice for the language when installed; then the phone's own voice when it
- * has the language. Returns false when nothing spoke (the reply is on screen anyway).
+ * Spoken replies. [say] suspends until the reply has been spoken (or [stop]). Order: the AI voice when [ai] returns
+ * audio (Settings → AI voice); else the on-device Piper voice for the language; else the phone's own voice.
  */
-class Speaker(context: Context, private val piper: (String) -> Piper) {
+class Speaker(context: Context, private val piper: (String) -> Piper, private val ai: suspend (text: String, lang: String) -> ByteArray?) {
     private val appContext = context.applicationContext
     private var ready = false
-    private val tts = TextToSpeech(appContext) { ready = it == TextToSpeech.SUCCESS }
+    private var done: CompletableDeferred<Unit>? = null
+    private var player: MediaPlayer? = null
+    private val tts = TextToSpeech(appContext) { ready = it == TextToSpeech.SUCCESS }.apply {
+        setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String?) {}
+            override fun onDone(id: String?) { done?.complete(Unit) }
+            @Deprecated("Deprecated in Java") override fun onError(id: String?) { done?.complete(Unit) }
+        })
+    }
 
-    suspend fun speak(text: String, lang: String): Boolean {
+    /** Why the AI voice last failed (null when it worked or is off), for the voice screen. */
+    var aiError: Exception? = null
+        private set
+
+    /** Speaks [text] and returns when it is over; false when nothing could speak (the reply is on screen anyway). */
+    suspend fun say(text: String, lang: String): Boolean {
         stop()
-        if (runCatching { piper(lang).speak(text) }.getOrDefault(false)) return true
-        if (ready) {
-            val locale = Locale.forLanguageTag(lang)
-            if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
-                tts.language = locale
-                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "reply")
-                return true
+        val d = CompletableDeferred<Unit>().also { done = it }
+        try {
+            val mp3 = try { ai(text, lang).also { aiError = null } } catch (e: CancellationException) { throw e } catch (e: Exception) { aiError = e; null }
+            if (mp3 != null && play(mp3, d)) { d.await(); return true }
+            val ms = runCatching { piper(lang).speak(text) }.getOrDefault(0L)
+            if (ms > 0) { withTimeoutOrNull(ms + 300) { d.await() }; return true }
+            if (ready) {
+                val locale = Locale.forLanguageTag(lang)
+                if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
+                    tts.language = locale
+                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "reply")
+                    withTimeoutOrNull(60_000) { d.await() }
+                    return true
+                }
             }
+            return false
+        } catch (e: CancellationException) {
+            stop(); throw e
         }
-        return false
+    }
+
+    /** Plays an MP3 (a voice sample in Settings) and returns when it is over. */
+    suspend fun playOnly(mp3: ByteArray) {
+        stop()
+        val d = CompletableDeferred<Unit>().also { done = it }
+        try { if (play(mp3, d)) d.await() } catch (e: CancellationException) { stop(); throw e }
+    }
+
+    private suspend fun play(mp3: ByteArray, d: CompletableDeferred<Unit>): Boolean = withContext(Dispatchers.IO) {
+        val f = File(appContext.cacheDir, "reply.mp3").apply { writeBytes(mp3) }
+        runCatching {
+            MediaPlayer().apply {
+                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                setDataSource(f.path)
+                setOnCompletionListener { d.complete(Unit) }
+                setOnErrorListener { _, _, _ -> d.complete(Unit); true }
+                prepare()
+                player = this
+                start()
+            }
+        }.isSuccess
     }
 
     fun stop() {
+        player?.run { runCatching { stop() }; release() }
+        player = null
         piper("fa").stop(); piper("en").stop()
         if (ready) tts.stop()
+        done?.complete(Unit)
     }
+
+    fun release() { stop(); tts.shutdown() }
 }
