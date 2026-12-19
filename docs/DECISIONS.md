@@ -191,3 +191,24 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
     changing anything and acts on "yes" ("chat" mode, or "talk" by voice), like the voice chat. The photo itself is
     sent to the vision model with every turn, so follow-up questions still see it, and is never stored in the
     conversation history. This costs image tokens on each turn; the plan card is no longer used by the UI.
+72. **Two kinds of reminder: notification or alarm.** An alarm reminder rings like the phone's clock app: it is
+    scheduled with `setAlarmClock`, uses an alarm-usage channel per chosen ringtone with an insistent sound and a
+    full-screen screen (Done, snooze 5/10/30 min, stop), and stops ringing by itself after 5 minutes. Alarm-usage
+    sound passes Do Not Disturb in its default "priority" mode; "total silence" can still block it. A task can also
+    have extra reminders before its time (for example an alarm 1 hour before and a notification 15 minutes before),
+    stored as `alertsBefore` ("60a,15n"). An earlier reminder missed by more than 5 minutes is not shown late.
+73. **Bulk changes by selection.** A long press selects tasks; the top bar then offers select all, done, move date,
+    category, important and delete, each with Undo. Swipes are off while selecting.
+74. **On-time statistics come from the due-date history.** Each task keeps the list of days it was due
+    (`dueHistory`, appended when the due date changes). A due day that was later moved counts as "postponed"; the
+    last due day counts as "done that day" if the task was finished by then, "postponed" if finished later, and
+    "not done" if it is still open and the day has passed. Today's open tasks are not counted yet. Older tasks start
+    with their current due date only.
+75. **Backup is a plain JSON file chosen by the user.** It holds tasks, categories and the app's settings, but never
+    the AI key (it stays in the encrypted store, and must be entered again after restoring on a new phone). Restore
+    replaces everything after a confirmation and reschedules reminders.
+76. **The new-version check runs when the app opens and with the morning brief**, at most every 3 hours, plus a
+    "Check now" button in Settings. Before, it ran only at process start once a day, so a phone that kept the app in
+    memory never checked. It still only notifies with a link; it never downloads.
+77. **Mitra was removed** because AvalAI returns 503 for it with every model; a saved choice falls back to the
+    default voice.

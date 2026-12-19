@@ -15,6 +15,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
+@kotlinx.serialization.Serializable
 /** A task. Dates are local ISO strings, stamps are UTC ISO. (`rev` is unused since the scope change.) */
 @Entity(tableName = "tasks", indices = [Index("dueDate")])
 data class TaskEntity(
@@ -35,8 +36,15 @@ data class TaskEntity(
     val updatedAt: String,
     val deletedAt: String? = null,
     val rev: Long = 0,
+    /** The main reminder rings like an alarm clock (full screen, alarm sound, through Do Not Disturb). */
+    val alarm: Boolean = false,
+    /** Extra reminders before the due time: "60a,15n" = an alarm an hour before, a notification 15 minutes before. */
+    val alertsBefore: String = "",
+    /** Every due date this task has had, oldest first, comma separated (the report counts postponements from it). */
+    val dueHistory: String = "",
 )
 
+@kotlinx.serialization.Serializable
 @Entity(tableName = "categories")
 data class CategoryEntity(
     @PrimaryKey val id: String,
@@ -126,16 +134,22 @@ interface TaskDao {
 
     @Query("DELETE FROM categories")
     suspend fun clearCategories()
+
+    @Query("SELECT * FROM tasks")
+    suspend fun everything(): List<TaskEntity>
+
+    @Query("SELECT * FROM categories")
+    suspend fun everyCategory(): List<CategoryEntity>
 }
 
-@Database(entities = [TaskEntity::class, CategoryEntity::class, ConversationEntity::class, UsageEntity::class], version = 2, exportSchema = false)
+@Database(entities = [TaskEntity::class, CategoryEntity::class, ConversationEntity::class, UsageEntity::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tasks(): TaskDao
 
     companion object {
         fun build(context: Context, inMemory: Boolean = false): AppDatabase =
             (if (inMemory) Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            else Room.databaseBuilder(context, AppDatabase::class.java, "dabir.db").addMigrations(MIGRATION_1_2)).build()
+            else Room.databaseBuilder(context, AppDatabase::class.java, "dabir.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3)).build()
 
         /** The scope change: sync outbox and server chat copies go; conversations and the usage log come. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -145,6 +159,16 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS conversations (id TEXT NOT NULL PRIMARY KEY, mode TEXT NOT NULL, messages TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, kind TEXT NOT NULL, model TEXT NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, promptTokens INTEGER NOT NULL, completionTokens INTEGER NOT NULL, error TEXT, at INTEGER NOT NULL)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_usage_at ON usage (at)")
+            }
+        }
+
+        /** Alarm-style and multiple reminders; due-date history for the report. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN alarm INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN alertsBefore TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN dueHistory TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE tasks SET dueHistory = dueDate WHERE dueDate IS NOT NULL")
             }
         }
     }

@@ -22,6 +22,8 @@ class Prefs(context: Context) {
         val updateNotices: Boolean,
         /** Spoken replies: "device" (Piper or the phone's voice, free) or "ai" (an AI voice through the provider, paid). */
         val voiceEngine: String, val voices: Map<String, String>, val customVoices: List<Voice>,
+        /** The alarm sound (a ringtone URI); empty = the phone's default alarm. */
+        val alarmSound: String,
     ) {
         val persian get() = lang == "fa"
         val voice get() = voices[lang] ?: Voices.DEFAULT.getValue(if (persian) "fa" else "en")
@@ -47,6 +49,7 @@ class Prefs(context: Context) {
         voiceEngine = sp.getString("voiceEngine", "device")!!,
         voices = listOf("fa", "en").mapNotNull { l -> sp.getString("voice_$l", null)?.let { l to it } }.toMap(),
         customVoices = Voices.decode(sp.getString("customVoices", "")!!),
+        alarmSound = sp.getString("alarmSound", "")!!,
     )
 
     private fun update(block: android.content.SharedPreferences.Editor.() -> Unit) {
@@ -63,6 +66,7 @@ class Prefs(context: Context) {
     fun setVoiceEngine(e: String) = update { putString("voiceEngine", e) }
     fun setVoice(lang: String, id: String) = update { putString("voice_$lang", id) }
     fun setCustomVoices(v: List<Voice>) = update { putString("customVoices", Voices.encode(v)) }
+    fun setAlarmSound(uri: String) = update { putString("alarmSound", uri) }
     fun setTheme(t: ThemeMode) = update { putString("theme", t.name) }
     fun setCalendar(c: CalendarKind) = update { putString("calendar", c.name) }
     fun setWeekStart(d: DayOfWeek) = update { putString("weekStart", d.name) }
@@ -72,6 +76,9 @@ class Prefs(context: Context) {
     fun setProfile(userName: String, tone: String, vocabulary: List<String>) = update {
         putString("userName", userName); putString("tone", tone); putString("vocabulary", vocabulary.joinToString("\n"))
     }
+
+    /** After a restore wrote the file directly. */
+    fun reload() { _state.value = read() }
 
     var batteryGuideSeen: Boolean
         get() = sp.getBoolean("batteryGuideSeen", false)

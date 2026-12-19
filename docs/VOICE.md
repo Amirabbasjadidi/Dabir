@@ -21,9 +21,10 @@ Settings → Read replies aloud → **AI voice** or **Device voice (free)**.
 **AI voices** go through the user's AI service and cost per reply. ElevenLabs voices use `POST /audio/speech`
 (model `eleven_v4`, changeable in AI settings; `eleven_v4_turbo` is about twice as fast). OpenAI's marin and cedar use
 an audio chat completion with `gpt-audio-1.5`, because AvalAI's `/audio/speech` rejects gpt-audio (checked 2026-12-19).
-Built in: the user's Persian ElevenLabs voices (Aylin, Mitra, Peyman, Aran, studio man) and ElevenLabs "Infinity"
+Built in: the user's Persian ElevenLabs voices (Aylin, Peyman, Aran, studio man) and ElevenLabs "Infinity"
 voices for English (the old default voices expire on 2026-12-31). Any ElevenLabs voice can be added by its link or
-id. On 2026-12-19 every built-in voice worked through AvalAI except Mitra (HTTP 503 with every model). When an AI
+id. On 2026-12-19 every built-in voice worked through AvalAI except Mitra (HTTP 503 with every model), so Mitra was removed in v1.6.0;
+a user who had picked it falls back to the default voice. OpenAI marin and cedar are shown as مارینا and سدریک in Persian. When an AI
 voice fails, the device voice reads the reply.
 
 **Device voices**, tried in order:

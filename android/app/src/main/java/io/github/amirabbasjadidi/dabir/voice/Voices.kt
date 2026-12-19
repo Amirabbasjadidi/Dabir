@@ -11,13 +11,12 @@ data class Voice(val id: String, val name: String, val lang: String, val eleven:
 }
 
 object Voices {
-    /** Persian ElevenLabs voices chosen by the user; English ones are ElevenLabs "Infinity" voices (the old default
+    /** Persian ElevenLabs voices chosen by the user (Mitra was dropped: AvalAI answers 503 for it); English ones are ElevenLabs "Infinity" voices (the old default
      *  voices expire on 2026-12-31). */
     val BUILT_IN = listOf(
-        Voice("marin", "Marin", "", eleven = false, nameFa = "مارین"),
-        Voice("cedar", "Cedar", "", eleven = false, nameFa = "سدار"),
+        Voice("marin", "Marin", "", eleven = false, nameFa = "مارینا"),
+        Voice("cedar", "Cedar", "", eleven = false, nameFa = "سدریک"),
         Voice("zagI4JNTfBvHyoNxaZWj", "آیلین", "fa"),
-        Voice("01Hje9fLgarTAqnLKNEK", "میترا", "fa"),
         Voice("r1cYfgOxuf5xxbibU2hI", "پیمان", "fa"),
         Voice("PEdcOLzbXYhL8IKOswXB", "آران", "fa"),
         Voice("vJZ82xJdoy9JqX5RmoBD", "مرد استودیویی", "fa"),

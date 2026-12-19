@@ -49,4 +49,7 @@ class AiSettings(context: Context) {
         }
         _state.value = read()
     }
+
+    /** After a restore wrote the file directly. */
+    fun reload() { _state.value = read() }
 }

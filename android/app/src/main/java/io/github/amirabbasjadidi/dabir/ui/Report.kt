@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +39,8 @@ import io.github.amirabbasjadidi.dabir.DabirApp
 import io.github.amirabbasjadidi.dabir.R
 import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.data.Repository
+import io.github.amirabbasjadidi.dabir.data.Completion
+import io.github.amirabbasjadidi.dabir.data.completion
 import io.github.amirabbasjadidi.dabir.data.weeklyReport
 import io.github.amirabbasjadidi.dabir.reminders.briefContent
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
@@ -73,6 +77,12 @@ fun ReportScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            SectionTitle(stringResource(R.string.report_on_time))
+            val today = LocalDate.now()
+            listOf(R.string.report_period_day to today, R.string.report_period_week to today.minusDays(6),
+                R.string.report_period_month to today.minusDays(29)).forEach { (label, from) ->
+                CompletionRow(stringResource(label), remember(tasks, from) { completion(tasks, from, today, today) }, p.persian)
+            }
             if (r.byCategory.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.report_by_category))
                 val none = stringResource(R.string.no_category)
@@ -81,6 +91,32 @@ fun ReportScreen(onBack: () -> Unit) {
             if (r.overdue.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.report_overdue))
                 r.overdue.forEach { Text("• $it") }
+            }
+        }
+    }
+}
+
+/** A period's tasks as one stacked bar, with the percentages written out (colour is never the only cue). */
+@Composable
+private fun CompletionRow(label: String, c: Completion, persian: Boolean) {
+    fun pc(n: Int) = Dates.digits(c.percent(n).toString(), persian) + if (persian) "٪" else "%"
+    val colors = MaterialTheme.colorScheme
+    val parts = listOf(Triple(c.done, colors.primary, R.string.report_done_on_day), Triple(c.moved, colors.tertiary, R.string.report_moved),
+        Triple(c.missed, colors.error, R.string.report_missed))
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
+        Text(label + " · " + stringResource(R.string.report_tasks, Dates.digits(c.total.toString(), persian)), style = MaterialTheme.typography.titleSmall)
+        if (c.total == 0) Text(stringResource(R.string.report_nothing_due), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        else {
+            Row(Modifier.fillMaxWidth().height(12.dp).background(colors.surfaceVariant, RoundedCornerShape(6.dp))) {
+                parts.filter { it.first > 0 }.forEach { (n, color, _) -> Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(color)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space3)) {
+                parts.forEach { (n, color, name) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
+                        Box(Modifier.size(10.dp).background(color, CircleShape))
+                        Text(stringResource(name) + " " + pc(n), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
     }

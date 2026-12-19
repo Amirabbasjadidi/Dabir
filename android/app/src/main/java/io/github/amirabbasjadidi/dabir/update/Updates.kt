@@ -23,14 +23,15 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * New-version notice: at most once a day, asks GitHub for the latest release and, when it is newer than this app,
+ * New-version notice: when the app opens and with the morning brief (at most every 3 hours), asks GitHub for the latest release and, when it is newer than this app,
  * posts a notification that opens the release page. The app never downloads or installs the update itself.
  */
 object Updates {
     private const val API = "https://api.github.com/repos/Amirabbasjadidi/Dabir/releases/latest"
     private const val CHANNEL = "updates"
     private const val ID = 7101
-    private const val DAY_MS = 20 * 60 * 60 * 1000L // a little under a day, so a daily wake-up still checks
+    /** At most this often: checked when the app opens and with the morning brief, so a new release is seen within hours. */
+    private const val EVERY_MS = 3 * 60 * 60 * 1000L
 
     /** True when tag "vX.Y.Z" is a newer version than [current] ("X.Y.Z"). Anything else (voice releases) is not. */
     fun newer(tag: String, current: String): Boolean {
@@ -41,25 +42,27 @@ object Updates {
         return compareValuesBy(a, b, { it[0] }, { it[1] }, { it[2] }) > 0
     }
 
-    suspend fun check(context: Context) = withContext(Dispatchers.IO) {
-        if (BuildConfig.DEBUG || !DabirApp.get(context).prefs.state.value.updateNotices) return@withContext
+    /** [force]: Settings' "Check now" (no wait, notifies again). Returns the newer version's tag, "" when up to date, null on failure. */
+    suspend fun check(context: Context, force: Boolean = false): String? = withContext(Dispatchers.IO) {
+        if (!force && (BuildConfig.DEBUG || !DabirApp.get(context).prefs.state.value.updateNotices)) return@withContext null
         val sp = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (now - sp.getLong("checkedAt", 0) < DAY_MS) return@withContext
+        if (!force && now - sp.getLong("checkedAt", 0) < EVERY_MS) return@withContext null
         val release = runCatching {
             OkHttpClient().newCall(Request.Builder().url(API).header("Accept", "application/vnd.github+json").build()).execute().use { r ->
                 if (!r.isSuccessful) return@use null
                 Json.parseToJsonElement(r.body.string()).jsonObject
             }
-        }.getOrNull() ?: return@withContext
+        }.getOrNull() ?: return@withContext null
         sp.edit { putLong("checkedAt", now) }
-        val tag = release["tag_name"]?.jsonPrimitive?.content ?: return@withContext
-        val url = release["html_url"]?.jsonPrimitive?.content ?: return@withContext
-        if (!newer(tag, BuildConfig.VERSION_NAME) || sp.getString("notified", null) == tag) return@withContext
+        val tag = release["tag_name"]?.jsonPrimitive?.content ?: return@withContext null
+        val url = release["html_url"]?.jsonPrimitive?.content ?: return@withContext null
+        if (!newer(tag, BuildConfig.VERSION_NAME)) return@withContext ""
         // Only ever open this project's GitHub pages.
-        if (!url.startsWith("https://github.com/Amirabbasjadidi/Dabir/")) return@withContext
-        notify(context, tag.removePrefix("v"), url)
+        if (!url.startsWith("https://github.com/Amirabbasjadidi/Dabir/")) return@withContext null
+        if (force || sp.getString("notified", null) != tag) notify(context, tag.removePrefix("v"), url)
         sp.edit { putString("notified", tag) }
+        tag
     }
 
     private fun notify(context: Context, version: String, url: String) {

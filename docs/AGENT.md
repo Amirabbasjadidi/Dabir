@@ -20,7 +20,9 @@ History sent to the model is capped at 40 messages.
 ## Tool loop
 
 The model gets the tools (`add_task`, `find_tasks`, `complete_task`, `reschedule_task`, `update_task`,
-`delete_task`, `add_followup`, `add_idea`, `add_category`, `weekly_report`). Every tool result (or error) is fed
+`delete_task`, `add_followup`, `add_idea`, `add_category`, `weekly_report`). `add_task` and `update_task` also
+take `alarm` (ring like an alarm clock instead of a notification) and `extra_reminders`
+(`[{minutes_before, alarm}]`, for "an hour before and a quarter before"). Every tool result (or error) is fed
 back to the model until it answers in text (at most 8 rounds). If it ends without words, it is asked once more for
 a short spoken reply, and failing that a reply is built from the actions. Identical mutating calls within one turn
 are applied once.

@@ -36,11 +36,31 @@ data class TaskDraft(
     val persistent: Boolean = false,
     val recurrence: Recurrence? = null,
     val remindAtOverride: String? = null,
+    /** The main reminder rings as an alarm. */
+    val alarm: Boolean = false,
+    /** Extra reminders before the due time. */
+    val alerts: List<Alert> = emptyList(),
 )
+
+/** An extra reminder [minutes] before the due time; [alarm] rings, otherwise a notification. */
+data class Alert(val minutes: Int, val alarm: Boolean) {
+    companion object {
+        fun parse(s: String) = s.split(',').mapNotNull { Regex("""(\d+)([an])""").matchEntire(it.trim()) }
+            .map { Alert(it.groupValues[1].toInt(), it.groupValues[2] == "a") }
+        fun encode(l: List<Alert>) = l.filter { it.minutes > 0 }.distinctBy { it.minutes }.sortedByDescending { it.minutes }
+            .joinToString(",") { "${it.minutes}${if (it.alarm) "a" else "n"}" }
+    }
+}
+
+/** [history] with [date] appended when it differs from the last one. */
+fun withDue(history: String, date: String?): String {
+    val l = history.split(',').filter { it.isNotBlank() }
+    return if (date == null || l.lastOrNull() == date) history else (l + date).joinToString(",")
+}
 
 fun TaskEntity.toDraft() = TaskDraft(title, kind, notes, person, categoryId, dueDate, dueTime, remindAt != null, important, persistent,
     recurrence?.let { json.decodeFromString(Recurrence.serializer(), it) },
-    remindAtOverride = remindAt?.takeIf { it != remindAtFor(dueDate, dueTime) })
+    remindAtOverride = remindAt?.takeIf { it != remindAtFor(dueDate, dueTime) }, alarm = alarm, alerts = Alert.parse(alertsBefore))
 
 /** Callback so the repository can (re)schedule reminders without depending on Android classes. */
 fun interface ReminderSink {
@@ -80,16 +100,24 @@ class Repository(private val db: AppDatabase, private val reminders: ReminderSin
     override suspend fun categories() = dao.categories()
     suspend fun allOpen() = dao.all().filter { it.doneAt == null }
 
-    private suspend fun save(after: TaskEntity) {
+    private suspend fun save(t: TaskEntity) {
+        val after = t.copy(dueHistory = withDue(t.dueHistory.ifEmpty { dao.get(t.id)?.dueHistory.orEmpty() }, t.dueDate))
         dao.upsert(after)
         reminders.onTaskChanged(after)
+    }
+
+    /** Bulk changes from the task list's selection: one Undo for all. */
+    suspend fun bulk(ids: Collection<String>, change: (TaskEntity) -> TaskEntity?): Undo {
+        val before = ids.mapNotNull { dao.get(it) }.filter { it.deletedAt == null }
+        val changed = before.mapNotNull { b -> change(b)?.takeIf { it != b }?.also { save(it.copy(updatedAt = nowStamp())) }?.let { b } }
+        return Undo(changed)
     }
 
     private fun entity(d: TaskDraft, id: String, createdAt: String) = TaskEntity(
         id = id, kind = d.kind, title = d.title.trim(), notes = d.notes, person = d.person, categoryId = d.categoryId,
         dueDate = d.dueDate, dueTime = d.dueTime,
         remindAt = d.remindAtOverride ?: if (d.remind) remindAtFor(d.dueDate, d.dueTime) else null,
-        important = d.important, persistent = d.persistent,
+        important = d.important, persistent = d.persistent, alarm = d.alarm, alertsBefore = Alert.encode(d.alerts),
         recurrence = d.recurrence?.let { json.encodeToString(Recurrence.serializer(), it) }, createdAt = createdAt, updatedAt = nowStamp(),
     )
 
@@ -167,6 +195,18 @@ class Repository(private val db: AppDatabase, private val reminders: ReminderSin
         u.created.forEach { delete(it) }
         u.createdCategories.forEach { deleteCategory(it) }
         u.restore.forEach { save(it.copy(updatedAt = nowStamp())) } // also brings back a deleted row
+    }
+
+    /** Everything, for a backup (done and deleted rows too). */
+    suspend fun everything() = dao.everything() to dao.everyCategory()
+
+    /** Replaces every task and category with a backup's, and reminders with theirs. */
+    suspend fun restore(tasks: List<TaskEntity>, categories: List<CategoryEntity>) {
+        dao.everything().forEach { reminders.onTaskChanged(it.copy(deletedAt = it.deletedAt ?: nowStamp())) } // cancels its reminders
+        dao.clearTasks(); dao.clearCategories()
+        dao.upsertCategories(categories)
+        dao.upsertAll(tasks)
+        tasks.forEach(reminders::onTaskChanged)
     }
 
     suspend fun wipe() {
