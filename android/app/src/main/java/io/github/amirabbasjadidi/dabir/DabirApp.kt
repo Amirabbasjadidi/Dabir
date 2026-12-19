@@ -68,7 +68,8 @@ class DabirApp : Application() {
         ai = Provider({ aiSettings.state.value }, { secrets.apiKey() }, RoomUsage(db.tasks()))
         agent = Agent(ai, repo, RoomConversations(db.tasks()),
             profile = { prefs.state.value.let { Prompt.Profile(it.userName, it.lang, it.tone, it.vocabulary, ZoneId.systemDefault().id) } },
-            thinkModel = { aiSettings.state.value.thinkModel }, morningTime = { prefs.state.value.morning })
+            thinkModel = { aiSettings.state.value.thinkModel }, morningTime = { prefs.state.value.morning },
+            visionModel = { aiSettings.state.value.visionModel })
         scope.launch { repo.seedCategories(prefs.state.value.lang) }
         briefs.schedule()
         scope.launch { Updates.check(this@DabirApp) }

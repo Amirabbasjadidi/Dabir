@@ -24,7 +24,8 @@ repository secret exists. No test needs network access or a real key: the AI is 
 AI (needs a real key):
 - [ ] Settings → AI settings: save the key, "Test connection" answers, "List models" lists them; removing the key disables the command bar.
 - [ ] A Persian voice command with a correction («ساعت چهار، نه پنج») proposes the right task; Apply, then Undo.
-- [ ] Set a vision model, "Test photo reading" answers; photograph a handwritten Persian notebook page; the lines are right.
+- [ ] Set a vision model, "Test photo reading" answers; photograph a handwritten Persian notebook page, tap "Add the tasks on
+  this page": Dabir lists them and asks; answer "yes" (typed, then by voice from the chat's mic); the tasks appear with Undo.
 - [ ] Think with me: a longer chat answers in the chosen language and changes nothing unless asked.
 - [ ] Turn on airplane mode: tasks, reminders, briefs and the widget still work; AI actions say the network is unreachable.
 

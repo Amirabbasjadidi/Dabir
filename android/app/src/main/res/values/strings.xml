@@ -101,12 +101,7 @@
     <string name="send">ارسال</string>
     <string name="thinking">در حال فکر کردن…</string>
     <string name="mic_needed">برای ضبط صدا اجازهٔ میکروفون لازم است.</string>
-    <string name="confirm_title">تأیید کارها</string>
-    <string name="transcript">متن گفته‌شده</string>
-    <string name="replan">دوباره بفهم</string>
-    <string name="apply">اعمال</string>
     <string name="nothing_to_apply">کاری برای اعمال پیشنهاد نشد.</string>
-    <string name="applied">%1$s کار اعمال شد.</string>
     <string name="speak_replies">پاسخ‌ها را بلند بخوان</string>
     <string name="voice">صدای گوینده</string>
     <string name="voice_ready">صدای فارسی آماده است.</string>
@@ -117,7 +112,7 @@
     <string name="tone_short">کوتاه</string>
     <string name="tone_friendly">دوستانه</string>
     <string name="vocabulary">واژه‌نامه (نام‌ها و برندها، هر کدام در یک خط)</string>
-    <string name="photo">عکس دفترچه</string>
+    <string name="photo">عکس</string>
     <string name="photo_reading">در حال خواندن عکس…</string>
     <string name="weekly_report">گزارش هفته</string>
     <string name="clear_chat">پاک کردن گفتگو</string>
@@ -142,11 +137,10 @@
     <string name="report_by_category">به تفکیک دسته</string>
     <string name="report_day">%1$s: %2$s کار</string>
     <string name="brief_times">زمان‌ها</string>
-    <string name="notebook_photo">عکس دفترچه</string>
+    <string name="notebook_photo">فرستادن عکس</string>
     <string name="take_photo">گرفتن عکس</string>
     <string name="choose_photo">انتخاب از گالری</string>
     <string name="reading_photo">در حال خواندن عکس…</string>
-    <string name="photo_nothing">متن خوانایی در عکس پیدا نشد.</string>
     <string name="photo_unreadable">این عکس باز نشد.</string>
     <string name="think_with_me">با هم فکر کنیم</string>
     <string name="new_chat">گفت‌وگوی تازه</string>
@@ -239,4 +233,9 @@
     <string name="voice_delete">حذف %1$s</string>
     <string name="ai_tts_model">مدل صدای OpenAI</string>
     <string name="ai_eleven_model">مدل صدای ElevenLabs</string>
+    <string name="photo_chat">گفت‌وگو با عکس</string>
+    <string name="photo_hint">بگویید با این عکس چه کنم، یا دربارهٔ آن بپرسید. با دکمهٔ میکروفون می‌توانید حرف بزنید.</string>
+    <string name="photo_suggest_tasks">کارهای این صفحه را اضافه کن</string>
+    <string name="photo_suggest_what">در این عکس چه نوشته شده؟</string>
+    <string name="type_message">پیام…</string>
 </resources>

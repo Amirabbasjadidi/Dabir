@@ -186,3 +186,8 @@ parts), 23–34, 36 (server part) and 38 no longer apply; their code was removed
 70. **AI voices are optional and paid.** Spoken replies use either the free device voice (Piper / phone) or an AI
     voice through the user's own AI service (ElevenLabs via `/audio/speech`, OpenAI marin/cedar via an audio chat
     completion). Users can add ElevenLabs voices by link; no ElevenLabs key is needed, the provider proxies it.
+71. **Photos open a chat instead of a confirmation card.** A photo opens a full-screen chat about it: the user
+    types or talks (the chat's mic opens the voice screen on the same conversation), and the agent asks before
+    changing anything and acts on "yes" ("chat" mode, or "talk" by voice), like the voice chat. The photo itself is
+    sent to the vision model with every turn, so follow-up questions still see it, and is never stored in the
+    conversation history. This costs image tokens on each turn; the plan card is no longer used by the UI.
