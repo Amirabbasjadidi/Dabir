@@ -21,7 +21,7 @@ Android parts are kept.
 | 15 | Persian default again, category management, English voice, new-version notice, README/screenshots; v1.3.0 | done (PR #18), v1.3.0 released |
 | 16 | Voice chat screen (hands-free, asks then acts), AI reply voices (ElevenLabs, OpenAI), custom ElevenLabs voices; v1.4.0 | done (PR #20), v1.4.0 released; the owner tried it on the phone (samples work; Mitra gets 503 from AvalAI) |
 | 17 | Photo chat (typed or by voice, asks then acts), Persian names for Marin/Cedar; v1.5.0 | done (PR #22), v1.5.0 released; photo chat not yet tried with a real key and photo |
-| 18 | Alarm reminders (ringtone, snooze, several per task), multi-select bulk changes, on-time statistics, backup/restore, update-check fix, Mitra removed; v1.6.0 | in progress (branch `alarms-backup`); checked on the emulator (alarm rang on the lock screen and again in DND after snooze, bulk done, stats, backup and restore), not yet on a real phone |
+| 18 | Alarm reminders (ringtone, snooze, several per task), multi-select bulk changes, on-time statistics, backup/restore, update-check fix, Mitra removed; v1.6.0 | done (PR #24), v1.6.0 released; checked on the emulator (alarm rang on the lock screen and again in DND after snooze, bulk done, stats, backup and restore), not yet on a real phone |
 
 ## Local environment notes
 
