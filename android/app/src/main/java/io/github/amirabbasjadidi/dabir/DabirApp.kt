@@ -8,6 +8,8 @@ import io.github.amirabbasjadidi.dabir.agent.Prompt
 import io.github.amirabbasjadidi.dabir.ai.AiSettings
 import io.github.amirabbasjadidi.dabir.ai.Provider
 import io.github.amirabbasjadidi.dabir.ai.SecretStore
+import io.github.amirabbasjadidi.dabir.data.Backup
+import io.github.amirabbasjadidi.dabir.data.nowStamp
 import io.github.amirabbasjadidi.dabir.data.AppDatabase
 import io.github.amirabbasjadidi.dabir.data.Prefs
 import io.github.amirabbasjadidi.dabir.data.Repository
@@ -15,7 +17,6 @@ import io.github.amirabbasjadidi.dabir.data.RoomConversations
 import io.github.amirabbasjadidi.dabir.data.RoomUsage
 import io.github.amirabbasjadidi.dabir.reminders.Briefs
 import io.github.amirabbasjadidi.dabir.reminders.Reminders
-import io.github.amirabbasjadidi.dabir.update.Updates
 import io.github.amirabbasjadidi.dabir.voice.Piper
 import io.github.amirabbasjadidi.dabir.widget.TodayWidget
 import kotlinx.coroutines.CoroutineScope
@@ -48,9 +49,26 @@ class DabirApp : Application() {
     suspend fun aiSpeech(text: String, lang: String, voiceId: String? = null): ByteArray? {
         val p = prefs.state.value
         if (voiceId == null && (p.voiceEngine != "ai" || !ai.configured)) return null
-        val v = Voices.find(voiceId ?: p.voices[lang] ?: Voices.DEFAULT.getValue(if (lang == "fa") "fa" else "en"), p.customVoices) ?: return null
+        val fallback = Voices.DEFAULT.getValue(if (lang == "fa") "fa" else "en")
+        val v = Voices.find(voiceId ?: p.voices[lang] ?: fallback, p.customVoices) ?: Voices.find(fallback, p.customVoices) ?: return null
         val c = aiSettings.state.value
         return ai.speech(text, if (v.eleven) c.elevenModel else c.ttsModel, v.id, v.eleven)
+    }
+
+    /** The backup file's text (see [Backup]). */
+    suspend fun backup(): String {
+        val (tasks, categories) = repo.everything()
+        val prefsFiles = Backup.PREF_FILES.associateWith { Backup.dump(getSharedPreferences(it, MODE_PRIVATE)) }
+        return Backup.encode(Backup.Snapshot(tasks, categories, prefsFiles), BuildConfig.VERSION_NAME, nowStamp())
+    }
+
+    /** Restores a backup over everything here. Throws [IllegalArgumentException] for a file that is not one. */
+    suspend fun restore(text: String) {
+        val s = Backup.decode(text)
+        for ((file, values) in s.prefs) Backup.load(getSharedPreferences(file, MODE_PRIVATE), values)
+        prefs.reload(); aiSettings.reload()
+        repo.restore(s.tasks, s.categories)
+        briefs.schedule()
     }
 
     fun speaker(context: Context) = Speaker(context, ::piper) { t, l -> aiSpeech(t, l) }
@@ -72,7 +90,6 @@ class DabirApp : Application() {
             visionModel = { aiSettings.state.value.visionModel })
         scope.launch { repo.seedCategories(prefs.state.value.lang) }
         briefs.schedule()
-        scope.launch { Updates.check(this@DabirApp) }
         // Keep the home-screen widget in step with every local change (and the language).
         scope.launch { repo.tasks.drop(1).collect { TodayWidget.refresh(this@DabirApp) } }
         scope.launch {

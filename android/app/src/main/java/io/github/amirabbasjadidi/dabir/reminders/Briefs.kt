@@ -123,6 +123,7 @@ class BriefReceiver : BroadcastReceiver() {
                     Briefs.ACTION_BRIEF -> {
                         app.briefs.show(intent.getStringExtra(Briefs.EXTRA_KIND) ?: "morning")
                         app.briefs.schedule() // the next one
+                        io.github.amirabbasjadidi.dabir.update.Updates.check(context) // also when the app is not opened
                     }
                     Briefs.ACTION_MOVE -> {
                         NotificationManagerCompat.from(context).cancel(Briefs.NOTIFICATION_ID)

@@ -97,7 +97,7 @@ class StandaloneTest {
         assertTrue(app.db.tasks().conversation(first.conversationId)!!.messages.contains("این هفته"))
     }
 
-    /** Version 1 (sync outbox and server chat copies) migrates to 2 and keeps the tasks. */
+    /** Version 1 (sync outbox and server chat copies) migrates to 2 and then 3 and keeps the tasks. */
     @Test fun migrationFromVersion1KeepsTasks() = runBlocking {
         val name = "migration-test.db"
         context.deleteDatabase(name)
@@ -106,12 +106,16 @@ class StandaloneTest {
             db.execSQL("DROP TABLE conversations"); db.execSQL("DROP TABLE usage")
             db.execSQL("CREATE TABLE outbox (seq INTEGER PRIMARY KEY, body TEXT)")
             db.execSQL("CREATE TABLE messages (id TEXT PRIMARY KEY, body TEXT)")
-            db.execSQL("INSERT INTO tasks (id, kind, title, notes, person, important, persistent, createdAt, updatedAt, rev) " +
-                "VALUES ('t1', 'task', 'old task', '', '', 0, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 3)")
+            for (c in listOf("alarm", "alertsBefore", "dueHistory")) db.execSQL("ALTER TABLE tasks DROP COLUMN $c") // added in 3
+            db.execSQL("INSERT INTO tasks (id, kind, title, notes, person, dueDate, important, persistent, createdAt, updatedAt, rev) " +
+                "VALUES ('t1', 'task', 'old task', '', '', '2026-01-02', 0, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 3)")
             db.version = 1
         }
-        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_1_2).build()
-        assertEquals("old task", db.tasks().get("t1")!!.title)
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3).build()
+        val t = db.tasks().get("t1")!!
+        assertEquals("old task", t.title)
+        assertEquals("2026-01-02", t.dueHistory)
+        assertEquals(false, t.alarm)
         db.tasks().saveConversation(io.github.amirabbasjadidi.dabir.data.ConversationEntity("c", "apply", "[]"))
         db.close()
         context.deleteDatabase(name)

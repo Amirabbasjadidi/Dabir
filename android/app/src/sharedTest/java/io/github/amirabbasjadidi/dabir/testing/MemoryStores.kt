@@ -2,6 +2,7 @@ package io.github.amirabbasjadidi.dabir.testing
 
 import io.github.amirabbasjadidi.dabir.agent.ConversationStore
 import io.github.amirabbasjadidi.dabir.core.Recurrence
+import io.github.amirabbasjadidi.dabir.data.Alert
 import io.github.amirabbasjadidi.dabir.data.CategoryEntity
 import io.github.amirabbasjadidi.dabir.data.TaskDraft
 import io.github.amirabbasjadidi.dabir.data.TaskEntity
@@ -26,7 +27,8 @@ class MemoryStore(categories: List<String> = listOf("کارخونه", "ماهگ�
 
     private fun entity(d: TaskDraft, id: String, created: String) = TaskEntity(id, d.kind, d.title, d.notes, d.person, d.categoryId, d.dueDate, d.dueTime,
         d.remindAtOverride ?: if (d.remind) remindAtFor(d.dueDate, d.dueTime) else null, d.important, d.persistent,
-        d.recurrence?.let { json.encodeToString(Recurrence.serializer(), it) }, createdAt = created, updatedAt = nowStamp())
+        d.recurrence?.let { json.encodeToString(Recurrence.serializer(), it) }, createdAt = created, updatedAt = nowStamp(),
+        alarm = d.alarm, alertsBefore = Alert.encode(d.alerts))
 
     override suspend fun add(d: TaskDraft) = entity(d, UUID.randomUUID().toString(), nowStamp()).also { tasks[it.id] = it }
     override suspend fun edit(id: String, d: TaskDraft) = tasks[id]?.let { b -> entity(d, id, b.createdAt).copy(doneAt = b.doneAt).also { tasks[id] = it } }

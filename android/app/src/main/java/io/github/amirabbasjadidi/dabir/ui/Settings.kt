@@ -7,11 +7,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.media.RingtoneManager
 import android.provider.Settings
+import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -57,13 +60,19 @@ fun ReminderHealth(onBatteryGuide: () -> Unit) {
     fun notifOk() = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     var notifications by remember { mutableStateOf(notifOk()) }
     var exact by remember { mutableStateOf(app.reminders.canExact()) }
-    LifecycleResumeEffect(Unit) { notifications = notifOk(); exact = app.reminders.canExact(); onPauseOrDispose {} }
+    var fullScreen by remember { mutableStateOf(app.reminders.canFullScreen()) }
+    LifecycleResumeEffect(Unit) { notifications = notifOk(); exact = app.reminders.canExact(); fullScreen = app.reminders.canFullScreen(); onPauseOrDispose {} }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifications = it }
     if (!notifications) Notice(stringResource(R.string.notifications_off)) {
         Button(onClick = { if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text(stringResource(R.string.allow)) }
     }
     if (!exact && Build.VERSION.SDK_INT >= 31) Notice(stringResource(R.string.exact_alarms_off)) {
         Button(onClick = { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))) }) {
+            Text(stringResource(R.string.allow))
+        }
+    }
+    if (!fullScreen && Build.VERSION.SDK_INT >= 34) Notice(stringResource(R.string.full_screen_off)) {
+        Button(onClick = { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))) }) {
             Text(stringResource(R.string.allow))
         }
     }
@@ -98,7 +107,10 @@ fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, onAi: () -> U
             BriefSettings()
             AssistantSection(onAi)
             SectionTitle(stringResource(R.string.notifications))
+            AlarmSettings()
             SwitchRow(stringResource(R.string.update_notices), p.updateNotices, { app.prefs.setUpdateNotices(it) }, R.drawable.ic_bell)
+            CheckUpdates()
+            BackupSettings()
             OutlinedButton(onClick = onBatteryGuide) { Text(stringResource(R.string.battery_guide)) }
         }
     }
@@ -163,5 +175,109 @@ fun BriefSettings() {
             }
             picking = null
         }, { picking = null })
+    }
+}
+
+/** The alarm sound (the phone's ringtone picker) and a test ring. */
+@Composable
+private fun AlarmSettings() {
+    val context = LocalContext.current
+    val app = DabirApp.get(context)
+    val sound = io.github.amirabbasjadidi.dabir.reminders.alarmSound(context)
+    val name = remember(sound) { runCatching { RingtoneManager.getRingtone(context, sound)?.getTitle(context) }.getOrNull() ?: "" }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        @Suppress("DEPRECATION")
+        r.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)?.let { app.prefs.setAlarmSound(it.toString()) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+        OutlinedButton(onClick = {
+            pick.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, sound)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, context.getString(R.string.alarm_sound)))
+        }) { Text(stringResource(R.string.alarm_sound) + if (name.isNotEmpty()) ": $name" else "") }
+        TextButton(onClick = {
+            app.reminders.ring(io.github.amirabbasjadidi.dabir.data.TaskEntity("alarm-test", title = context.getString(R.string.alarm_test_title),
+                createdAt = "", updatedAt = ""))
+        }) { Text(stringResource(R.string.alarm_test)) }
+    }
+}
+
+/** Asks GitHub now and says what it found (a newer version also gets its notification). */
+@Composable
+private fun CheckUpdates() {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var result by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val persian = DabirApp.get(context).prefs.state.value.persian
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        OutlinedButton(onClick = {
+            busy = true
+            scope.launch {
+                val tag = io.github.amirabbasjadidi.dabir.update.Updates.check(context, force = true)
+                result = when (tag) {
+                    null -> context.getString(R.string.update_failed)
+                    "" -> context.getString(R.string.up_to_date)
+                    else -> context.getString(R.string.update_found, Dates.digits(tag.removePrefix("v"), persian))
+                }
+                busy = false
+            }
+        }, enabled = !busy) { Text(stringResource(R.string.check_updates)) }
+    }
+    result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+/** Save everything to a file, or replace everything here with a file from another phone. */
+@Composable
+private fun BackupSettings() {
+    val context = LocalContext.current
+    val app = DabirApp.get(context)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+    var pending by remember { mutableStateOf<Uri?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            message = runCatching {
+                val text = app.backup()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+                }
+            }.fold({ context.getString(R.string.backup_saved) }, { context.getString(R.string.backup_failed) })
+        }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pending = uri }
+    SectionTitle(stringResource(R.string.backup))
+    Text(stringResource(R.string.backup_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+        OutlinedButton(onClick = { save.launch("dabir-backup-${java.time.LocalDate.now()}.json") }) {
+            Ic(R.drawable.ic_download, null, size = 18); Text(stringResource(R.string.backup_save), Modifier.padding(start = Dimens.space2))
+        }
+        OutlinedButton(onClick = { open.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }) {
+            Ic(R.drawable.ic_upload, null, size = 18); Text(stringResource(R.string.backup_restore), Modifier.padding(start = Dimens.space2))
+        }
+    }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    pending?.let { uri ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { pending = null },
+            title = { Text(stringResource(R.string.backup_restore)) }, text = { Text(stringResource(R.string.restore_warning)) },
+            confirmButton = { TextButton(onClick = {
+                pending = null
+                scope.launch {
+                    message = try {
+                        val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+                        }
+                        app.restore(text)
+                        context.getString(R.string.restore_done)
+                    } catch (e: IllegalArgumentException) {
+                        context.getString(R.string.restore_bad_file)
+                    } catch (e: Exception) {
+                        context.getString(R.string.backup_failed)
+                    }
+                }
+            }) { Text(stringResource(R.string.backup_restore), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(R.string.cancel)) } })
     }
 }

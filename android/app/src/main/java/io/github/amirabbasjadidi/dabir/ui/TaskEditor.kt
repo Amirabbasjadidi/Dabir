@@ -35,7 +35,9 @@ import io.github.amirabbasjadidi.dabir.R
 import io.github.amirabbasjadidi.dabir.core.CalendarKind
 import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.core.Recurrence
+import io.github.amirabbasjadidi.dabir.data.Alert
 import io.github.amirabbasjadidi.dabir.data.CategoryEntity
+import io.github.amirabbasjadidi.dabir.data.toDraft
 import io.github.amirabbasjadidi.dabir.data.TaskDraft
 import io.github.amirabbasjadidi.dabir.data.TaskEntity
 import io.github.amirabbasjadidi.dabir.data.json
@@ -60,6 +62,8 @@ fun TaskEditor(
     var remind by rememberSaveable { mutableStateOf(task?.remindAt != null || task == null) }
     var important by rememberSaveable { mutableStateOf(task?.important ?: false) }
     var persistent by rememberSaveable { mutableStateOf(task?.persistent ?: false) }
+    var alarm by rememberSaveable { mutableStateOf(task?.alarm ?: false) }
+    var alerts by rememberSaveable { mutableStateOf(task?.alertsBefore ?: "") }
     var category by rememberSaveable { mutableStateOf(task?.categoryId) }
     var repeat by rememberSaveable { mutableStateOf(task?.recurrence?.let { json.decodeFromString(Recurrence.serializer(), it).freq } ?: "") }
     var error by remember { mutableStateOf(false) }
@@ -90,8 +94,14 @@ fun TaskEditor(
                     AssistChip(onClick = { pickTime = true }, label = { Text(time?.let { Dates.time(LocalTime.parse(it), persian) } ?: stringResource(R.string.no_time)) },
                         leadingIcon = { Ic(R.drawable.ic_clock, null, size = 18) })
                 }
-                if (date != null && time != null) SwitchRow(stringResource(R.string.remind_me), remind, { remind = it }, R.drawable.ic_bell)
-                if (remind && date != null && time != null) SwitchRow(stringResource(R.string.persistent), persistent, { persistent = it }, R.drawable.ic_bell_ring)
+                if (date != null && time != null) {
+                    SwitchRow(stringResource(R.string.remind_me), remind, { remind = it }, R.drawable.ic_bell)
+                    if (remind) {
+                        AlertKind(alarm) { alarm = it }
+                        SwitchRow(stringResource(R.string.persistent), persistent, { persistent = it }, R.drawable.ic_bell_ring)
+                    }
+                    EarlierReminders(Alert.parse(alerts), persian) { alerts = Alert.encode(it) }
+                }
                 SwitchRow(stringResource(R.string.important), important, { important = it }, R.drawable.ic_star)
                 Choice(stringResource(R.string.repeat), R.drawable.ic_repeat,
                     listOf("" to stringResource(R.string.repeat_none), "daily" to stringResource(R.string.repeat_daily), "weekly" to stringResource(R.string.repeat_weekly),
@@ -113,7 +123,10 @@ fun TaskEditor(
                     onSave(TaskDraft(
                         title = title, kind = kind, notes = notes, person = if (kind == "followup") person else "", categoryId = category,
                         dueDate = d, dueTime = if (d == null) null else time, remind = remind, important = important,
-                        persistent = persistent && remind && time != null,
+                        persistent = persistent && remind && time != null, alarm = alarm,
+                        alerts = if (d != null && time != null) Alert.parse(alerts) else emptyList(),
+                        // a reminder moment set by the assistant stays while the date and time are unchanged
+                        remindAtOverride = task?.toDraft()?.remindAtOverride?.takeIf { remind && d == task.dueDate && time == task.dueTime },
                         recurrence = repeat.takeIf { it.isNotEmpty() && d != null }?.let {
                             Recurrence(it, byweekday = if (it == "weekly") listOf(LocalDate.parse(d).dayOfWeek.value - 1) else null)
                         },
@@ -138,6 +151,47 @@ private fun <T> Choice(label: String, icon: Int, options: List<Pair<T, String>>,
             leadingIcon = { Ic(icon, null, size = 18) })
         DropdownMenu(open, { open = false }) {
             options.forEach { (v, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { onPick(v); open = false }) }
+        }
+    }
+}
+
+/** Notification or ringing alarm. */
+@Composable
+private fun AlertKind(alarm: Boolean, onPick: (Boolean) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+        FilterChip(!alarm, { onPick(false) }, label = { Text(stringResource(R.string.alert_notification)) }, leadingIcon = { Ic(R.drawable.ic_bell, null, size = 18) })
+        FilterChip(alarm, { onPick(true) }, label = { Text(stringResource(R.string.alert_alarm)) }, leadingIcon = { Ic(R.drawable.ic_alarm_clock, null, size = 18) })
+    }
+}
+
+/** "1 hour before", "15 minutes before", "1 day before". */
+@Composable
+fun beforeLabel(minutes: Int, persian: Boolean): String = when {
+    minutes % 1440 == 0 -> stringResource(R.string.days_before, Dates.digits((minutes / 1440).toString(), persian))
+    minutes % 60 == 0 -> stringResource(R.string.hours_before, Dates.digits((minutes / 60).toString(), persian))
+    else -> stringResource(R.string.minutes_before, Dates.digits(minutes.toString(), persian))
+}
+
+/** Extra reminders before the due time, each a notification or an alarm (a meeting: an hour before and 15 minutes before). */
+@Composable
+private fun EarlierReminders(alerts: List<Alert>, persian: Boolean, onChange: (List<Alert>) -> Unit) {
+    var adding by remember { mutableStateOf(false) }
+    alerts.forEach { a ->
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Ic(R.drawable.ic_clock, null, size = 18)
+                Text(beforeLabel(a.minutes, persian), Modifier.weight(1f).padding(horizontal = Dimens.space2), style = MaterialTheme.typography.bodyMedium)
+                IconAction(R.drawable.ic_x, stringResource(R.string.remove_reminder, beforeLabel(a.minutes, persian)), { onChange(alerts - a) })
+            }
+            AlertKind(a.alarm) { on -> onChange(alerts.map { if (it == a) it.copy(alarm = on) else it }) }
+        }
+    }
+    Row {
+        AssistChip(onClick = { adding = true }, label = { Text(stringResource(R.string.add_earlier_reminder)) }, leadingIcon = { Ic(R.drawable.ic_plus, null, size = 18) })
+        DropdownMenu(adding, { adding = false }) {
+            listOf(5, 10, 15, 30, 60, 120, 1440).filter { m -> alerts.none { it.minutes == m } }.forEach { m ->
+                DropdownMenuItem(text = { Text(beforeLabel(m, persian)) }, onClick = { onChange(alerts + Alert(m, false)); adding = false })
+            }
         }
     }
 }

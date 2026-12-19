@@ -2,7 +2,7 @@ package io.github.amirabbasjadidi.dabir.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,6 +73,8 @@ fun TaskList(
     tasks: List<TaskEntity>, categories: List<CategoryEntity>, view: View, onView: (View) -> Unit, persian: Boolean, cal: CalendarKind,
     onToggle: (TaskEntity) -> Unit, onOpen: (TaskEntity) -> Unit, onDelete: (TaskEntity) -> Unit, modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
+    /** Multi-select: a long press starts it; then a tap adds or removes a task. */
+    selected: Set<String> = emptySet(), onSelect: (TaskEntity) -> Unit = {},
 ) {
     val today = LocalDate.now()
     val visible = View.entries.filter { it == View.TODAY || it == View.TOMORROW || filter(tasks, it, today).isNotEmpty() || it == view }
@@ -97,12 +99,13 @@ fun TaskList(
                     LaunchedEffect(swipe.currentValue) {
                         if (swipe.currentValue != SwipeToDismissBoxValue.Settled) { onDelete(task); swipe.snapTo(SwipeToDismissBoxValue.Settled) }
                     }
-                    SwipeToDismissBox(swipe, backgroundContent = {
+                    SwipeToDismissBox(swipe, gesturesEnabled = selected.isEmpty(), backgroundContent = {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = Dimens.space5), contentAlignment = Alignment.CenterEnd) {
                             Ic(R.drawable.ic_trash_2, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onErrorContainer)
                         }
                     }, modifier = Modifier.animateItem()) {
-                        TaskRow(task, categories, view, persian, cal, today, { onToggle(task) }, { onOpen(task) })
+                        TaskRow(task, categories, view, persian, cal, today, { onToggle(task) },
+                            { if (selected.isEmpty()) onOpen(task) else onSelect(task) }, task.id in selected, selected.isNotEmpty()) { onSelect(task) }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
@@ -113,16 +116,20 @@ fun TaskList(
 
 @Composable
 private fun TaskRow(task: TaskEntity, categories: List<CategoryEntity>, view: View, persian: Boolean, cal: CalendarKind, today: LocalDate,
-                    onToggle: () -> Unit, onOpen: () -> Unit) {
+                    onToggle: () -> Unit, onOpen: () -> Unit, isSelected: Boolean, selecting: Boolean, onLongPress: () -> Unit) {
     val done = task.doneAt != null
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).clickable(onClick = onOpen)
+        Modifier.fillMaxWidth().background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background)
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress, onLongClickLabel = stringResource(R.string.select))
             .heightIn(min = 64.dp).padding(horizontal = Dimens.space2, vertical = Dimens.space1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val label = stringResource(if (done) R.string.mark_undone else R.string.mark_done, task.title)
-        Checkbox(checked = done, onCheckedChange = { onToggle() }, modifier = Modifier.size(Dimens.tap).semantics { contentDescription = label })
+        if (selecting) Box(Modifier.size(Dimens.tap), contentAlignment = Alignment.Center) {
+            Ic(if (isSelected) R.drawable.ic_square_check_big else R.drawable.ic_square,
+                stringResource(if (isSelected) R.string.selected else R.string.not_selected), tint = MaterialTheme.colorScheme.primary)
+        } else Checkbox(checked = done, onCheckedChange = { onToggle() }, modifier = Modifier.size(Dimens.tap).semantics { contentDescription = label })
         Column(Modifier.weight(1f).padding(horizontal = Dimens.space2)) {
             Text(
                 (if (task.person.isNotBlank()) task.person + ": " else "") + task.title,

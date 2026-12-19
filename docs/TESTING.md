@@ -34,3 +34,7 @@ Phone:
 - [ ] The morning brief and evening review appear at their times; "Move to tomorrow" works and can be undone.
 - [ ] Add the "Today" widget; ticking a task there removes it; + opens the add sheet; dark mode follows the phone.
 - [ ] Reminders arrive with the screen off after a reboot (and after following the battery guide on Xiaomi/Samsung/Huawei).
+- [ ] An alarm reminder rings with the chosen ringtone on the lock screen and with Do Not Disturb on; snooze rings again; Done stops it. An extra "1 hour before" alarm rings an hour early.
+- [ ] Long-press two tasks, mark them done, Undo; move them to tomorrow.
+- [ ] Settings → Backup: save a file, install on a second phone (or clear data), restore it; tasks, categories and settings come back, the AI key must be entered again.
+- [ ] Settings → "Check for new version" reports the latest release.

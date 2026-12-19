@@ -1,6 +1,7 @@
 package io.github.amirabbasjadidi.dabir.agent
 
 import io.github.amirabbasjadidi.dabir.core.Recurrence
+import io.github.amirabbasjadidi.dabir.data.Alert
 import io.github.amirabbasjadidi.dabir.data.CategoryEntity
 import io.github.amirabbasjadidi.dabir.data.TaskDraft
 import io.github.amirabbasjadidi.dabir.data.TaskEntity
@@ -65,12 +66,33 @@ object Tools {
         }
     }
 
+    private val ALARM = buildJsonObject { put("type", "boolean"); put("description", "The reminder rings like an alarm clock (full screen, alarm sound, also in Do Not Disturb) instead of a notification") }
+    private val EXTRA = buildJsonObject {
+        put("type", "array"); put("description", "More reminders before the time, e.g. an hour and 15 minutes before a meeting (replaces the existing extra ones)")
+        putJsonObject("items") {
+            put("type", "object")
+            putJsonObject("properties") {
+                putJsonObject("minutes_before") { put("type", "integer") }
+                putJsonObject("alarm") { put("type", "boolean") }
+            }
+            putJsonArray("required") { add(JsonPrimitive("minutes_before")) }
+        }
+    }
+
+    /** The extra_reminders argument. */
+    fun extras(v: JsonElement?): List<Alert> = (v as? JsonArray).orEmpty().mapNotNull { e ->
+        val o = e as? JsonObject ?: return@mapNotNull null
+        val m = (o["minutes_before"] as? JsonPrimitive)?.intOrNull?.takeIf { it in 1..10080 } ?: return@mapNotNull null
+        Alert(m, (o["alarm"] as? JsonPrimitive)?.booleanOrNull == true)
+    }
+
     val SCHEMA: JsonArray = buildJsonArray {
         add(fn("add_task", "Add a task (optionally with a time, reminder and repetition).", mapOf(
             "title" to plain("string")) + WHEN + mapOf(
             "category" to str("Category name"), "important" to plain("boolean"),
             "persistent" to buildJsonObject { put("type", "boolean"); put("description", "Keep reminding until done") },
             "remind_before_minutes" to buildJsonObject { put("type", "integer"); put("description", "Remind this many minutes before the time (default 0)") },
+            "alarm" to ALARM, "extra_reminders" to EXTRA,
             "no_reminder" to plain("boolean"), "recurrence" to RECUR, "notes" to plain("string")), listOf("title")))
         add(fn("find_tasks", "Find the user's tasks by words in the title and/or a view. Returns ids.", mapOf(
             "query" to plain("string"),
@@ -81,7 +103,7 @@ object Tools {
             mapOf("task_id" to plain("string")) + WHEN, listOf("task_id")))
         add(fn("update_task", "Change a task's title, category, importance, repetition or notes.", mapOf(
             "task_id" to plain("string"), "title" to plain("string"), "category" to plain("string"), "important" to plain("boolean"),
-            "persistent" to plain("boolean"), "recurrence" to RECUR, "notes" to plain("string")), listOf("task_id")))
+            "persistent" to plain("boolean"), "alarm" to ALARM, "extra_reminders" to EXTRA, "recurrence" to RECUR, "notes" to plain("string")), listOf("task_id")))
         add(fn("delete_task", "Delete a task.", mapOf("task_id" to plain("string")), listOf("task_id")))
         add(fn("add_followup", "Track a promise someone else made, to check on the due day.",
             mapOf("person" to plain("string"), "what" to plain("string")) + WHEN, listOf("person", "what")))
@@ -162,7 +184,8 @@ class ToolRunner(
             remindAt = remindAtFor(d, morningTime, zone) // follow-ups prompt on the due day's morning
         }
         TaskDraft(title.trim(), kind, a.s("notes").orEmpty(), a.s("person").orEmpty(), if (kind == "task") categoryId(a.s("category")) else null,
-            d, t, remind, a.b("important"), a.b("persistent"), recurrence(a["recurrence"]), remindAt)
+            d, t, remind, a.b("important"), a.b("persistent"), recurrence(a["recurrence"]), remindAt,
+            alarm = a.b("alarm"), alerts = if (d != null && t != null) extras(a["extra_reminders"]) else emptyList())
     }
 
     private fun preview(d: TaskDraft, id: String = "new") = short(TaskEntity(id, d.kind, d.title, person = d.person, dueDate = d.dueDate,
@@ -244,6 +267,8 @@ class ToolRunner(
                     a.s("title")?.let { d = d.copy(title = it) }
                     if ("important" in a) d = d.copy(important = a.b("important"))
                     if ("persistent" in a) d = d.copy(persistent = a.b("persistent"))
+                    if ("alarm" in a) d = d.copy(alarm = a.b("alarm"))
+                    if ("extra_reminders" in a) d = d.copy(alerts = extras(a["extra_reminders"]))
                     if ("notes" in a) d = d.copy(notes = a.s("notes").orEmpty())
                     if ("category" in a) d = d.copy(categoryId = categoryId(a.s("category")))
                     if ("recurrence" in a) d = d.copy(recurrence = recurrence(a["recurrence"]))

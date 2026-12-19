@@ -174,6 +174,21 @@ class AgentTest {
         assertTrue(Prompt.system(Prompt.Profile("", "fa", "friendly", listOf(), "UTC"), now, listOf(), "chat").contains("انجام بدم؟"))
     }
 
+    @Test fun alarmAndExtraReminders() = runBlocking {
+        mock.script += MockAi.call("add_task", buildJsonObject {
+            put("title", "جلسه با تیم"); put("date", today.plusDays(1).toString()); put("time", "15:00"); put("alarm", true)
+            put("extra_reminders", kotlinx.serialization.json.buildJsonArray {
+                add(buildJsonObject { put("minutes_before", 60); put("alarm", true) })
+                add(buildJsonObject { put("minutes_before", 15) })
+            })
+        })
+        mock.script += MockAi.say("ثبت شد.")
+        agent.run("فردا ساعت سه جلسه با تیم، یه ساعت قبل زنگ بزن و یه ربع قبل خبرم کن")
+        val t = store.live().single()
+        assertTrue(t.alarm)
+        assertEquals("60a,15n", t.alertsBefore)
+    }
+
     @Test fun englishPrompt() = runBlocking {
         lang = "en"
         agent.run("add call Daniel tomorrow at 3")

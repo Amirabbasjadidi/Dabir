@@ -35,14 +35,16 @@ AvalAI), with your own key. Without a key, the task list, reminders and reports 
   It asks before changing anything ("Shall I add these three for tomorrow?"), and you answer "yes" or correct it.
   Or type a command. Every change can be undone in one tap.
 - **Plan first when it matters.** Changes to several tasks are shown as a plan you can tick and confirm.
-- **Reminders that ring on time**, including repeating tasks and persistent reminders that keep nagging until done.
+- **Reminders that ring on time**, as a notification or as a real alarm with your ringtone and snooze (it rings through Do Not Disturb), several per task (say an hour before and 15 minutes before), including repeating tasks and persistent reminders that keep nagging until done.
+- **Select several tasks** (long press) to finish, move, recategorize or delete them together.
 - **Follow-ups**: "Check with Mr. Rostami about the quote next Wednesday" becomes a follow-up with a reminder.
-- **Morning brief and evening review**, and a **weekly report** with completed work by day and by category.
+- **Morning brief and evening review**, and a **report** with completed work by day and by category, and how much was done on the day, postponed or not done, for today, the week and the month.
 - **Think with me**: a separate chat for planning out loud, with a stronger model.
 - **Photo chat**: send a photo (a handwritten list, a receipt, anything), say what you want, by typing or by
   voice, and keep talking about it; Dabir asks before adding the tasks.
 - **A natural AI voice, or a free offline one**: replies can use an AI voice (ElevenLabs voices such as Aylin and Peyman for Persian, or OpenAI's marin and cedar; you can add any ElevenLabs voice by its link), paid per reply through your AI service. Or use the free offline Piper voice for the app's language (optional 67 MB download).
 - **Persian or English interface, Jalali or Gregorian calendar**, your choice of first weekday, and your own categories; light and dark themes.
+- **Backup and restore** to a file, to move everything to a new phone (the AI key is not in the file).
 - **New-version notice**: when a new release is out, a notification links to its GitHub page (Dabir never installs anything by itself; you can turn this off).
 - **Private by design**: tasks stay on the phone; the API key is encrypted with the Android Keystore and left out
   of backups. Each AI call is logged locally so you can see your usage.
