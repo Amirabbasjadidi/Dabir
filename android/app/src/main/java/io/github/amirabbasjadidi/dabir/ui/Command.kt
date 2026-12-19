@@ -19,7 +19,6 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,7 +60,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -78,14 +76,12 @@ import io.github.amirabbasjadidi.dabir.R
 import io.github.amirabbasjadidi.dabir.ai.ProviderException
 import io.github.amirabbasjadidi.dabir.data.Undo
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
-import io.github.amirabbasjadidi.dabir.voice.Recorder
-import io.github.amirabbasjadidi.dabir.voice.Speaker
 import kotlinx.coroutines.launch
 
-private enum class Busy { NONE, RECORDING, TRANSCRIBING, READING, THINKING }
+private enum class Busy { NONE, READING, THINKING }
 
-/** A proposal from voice: the transcript (editable), the agent's reply and the actions to confirm. */
-private class Proposal(transcript: String, val source: String = "voice") {
+/** A proposal from a notebook photo: the lines read (editable), the agent's reply and the actions to confirm. */
+private class Proposal(transcript: String) {
     var transcript by mutableStateOf(transcript)
     var planId by mutableStateOf<String?>(null)
     var reply by mutableStateOf("")
@@ -118,8 +114,8 @@ internal fun shrinkPhoto(context: Context, uri: Uri): File {
 }
 
 /**
- * The command bar at the bottom of the home screen: type a command (applied at once, with Undo), or hold the
- * microphone to speak (transcript shown at once, then a confirmation card). Needs the AI key.
+ * The command bar at the bottom of the home screen: type a command (applied at once, with Undo), read a notebook photo
+ * (confirmation card), or tap the microphone for the voice conversation ([VoiceMode]). Needs the AI key.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -131,9 +127,9 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
     var busy by remember { mutableStateOf(Busy.NONE) }
     var conversation by remember { mutableStateOf<String?>(null) }
     var proposal by remember { mutableStateOf<Proposal?>(null) }
-    val recorder = remember { Recorder(context) }
-    val speaker = remember { Speaker(context, app::piper) }
-    DisposableEffect(Unit) { onDispose { speaker.stop(); recorder.stop() } }
+    val speaker = remember { app.speaker(context) }
+    DisposableEffect(Unit) { onDispose { speaker.release() } }
+    var voiceMode by remember { mutableStateOf(false) }
     val res = remember(p.lang) { context }
     val configured by app.secrets.keySet.collectAsStateWithLifecycleCompat()
     fun err(e: Throwable) = res.aiError(e)
@@ -171,37 +167,12 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
                 pr.planId = r.planId
                 pr.reply = r.reply
                 r.actions.forEach { pr.actions.add(it.summary to true) }
-                if (p.speak && pr.reply.isNotEmpty()) speaker.speak(pr.reply, p.lang)
+                if (p.speak && pr.reply.isNotEmpty()) launch { speaker.say(pr.reply, p.lang) }
             } catch (e: ProviderException) {
                 pr.error = err(e)
             }
             pr.thinking = false
         }
-    }
-
-    fun stopRecording() {
-        val file = recorder.stop()
-        if (file == null) { busy = Busy.NONE; return }
-        busy = Busy.TRANSCRIBING
-        scope.launch {
-            try {
-                val audio = withContext(Dispatchers.IO) { file.readBytes().also { file.delete() } }
-                val transcript = app.ai.transcribe(audio, "voice.m4a", "audio/mp4", p.lang, p.vocabulary.joinToString("، "))
-                busy = Busy.NONE
-                val pr = Proposal(transcript)
-                proposal = pr // the transcript shows at once; the plan follows
-                plan(pr)
-            } catch (e: ProviderException) {
-                busy = Busy.NONE
-                snackbar.showSnackbar(err(e), withDismissAction = true)
-            }
-        }
-    }
-
-    fun startRecording() {
-        if (busy != Busy.NONE) return
-        speaker.stop()
-        runCatching { recorder.start(); busy = Busy.RECORDING }
     }
 
     fun readPhoto(uri: Uri) {
@@ -212,7 +183,7 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
                 val lines = try { app.ai.readImage(withContext(Dispatchers.IO) { jpeg.readBytes() }, p.lang) } finally { jpeg.delete() }
                 busy = Busy.NONE
                 if (lines.isBlank()) { snackbar.showSnackbar(res.getString(R.string.photo_nothing), withDismissAction = true); return@launch }
-                val pr = Proposal(lines, "photo")
+                val pr = Proposal(lines)
                 proposal = pr
                 plan(pr)
             } catch (e: ProviderException) {
@@ -229,19 +200,17 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(::readPhoto) }
     var photoMenu by remember { mutableStateOf(false) }
 
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { voiceMode = it }
     fun hasMic() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding()) {
         val status = when (busy) {
-            Busy.RECORDING -> R.string.listening
-            Busy.TRANSCRIBING -> R.string.transcribing
             Busy.READING -> R.string.reading_photo
             Busy.THINKING -> R.string.thinking
             Busy.NONE -> null
         }
         if (status != null) {
-            if (busy != Busy.RECORDING) LinearProgressIndicator(Modifier.fillMaxWidth())
+            LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(stringResource(status), Modifier.padding(horizontal = Dimens.space4, vertical = Dimens.space1)
                 .semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -277,37 +246,16 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
                     Box(contentAlignment = Alignment.Center) { Ic(R.drawable.ic_send, stringResource(R.string.send), tint = MaterialTheme.colorScheme.onPrimary) }
                 }
             } else {
-                val holdLabel = stringResource(R.string.hold_to_talk)
-                val recording = busy == Busy.RECORDING
-                Surface(
-                    shape = CircleShape,
-                    color = if (recording) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(if (recording) 60.dpx else 52.dpx)
-                        .semantics {
-                            role = Role.Button; contentDescription = holdLabel
-                            // Screen readers cannot hold: a tap starts, the next tap sends.
-                            onClick { if (recording) stopRecording() else if (hasMic()) startRecording(); true }
-                        }
-                        .pointerInput(configured) {
-                            if (!configured) return@pointerInput
-                            detectTapGestures(onPress = {
-                                if (!hasMic()) { micPermission.launch(Manifest.permission.RECORD_AUDIO); return@detectTapGestures }
-                                if (busy == Busy.RECORDING) { stopRecording(); return@detectTapGestures } // second tap of tap-to-talk
-                                val down = System.currentTimeMillis()
-                                startRecording()
-                                tryAwaitRelease()
-                                // Held: send on release. A quick tap keeps listening until the next tap.
-                                if (System.currentTimeMillis() - down > 400) stopRecording()
-                            })
-                        },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Ic(R.drawable.ic_mic, null, tint = if (recording) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onPrimary)
-                    }
+                Surface(onClick = {
+                    speaker.stop()
+                    if (hasMic()) voiceMode = true else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }, enabled = configured && busy == Busy.NONE, shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dpx)) {
+                    Box(contentAlignment = Alignment.Center) { Ic(R.drawable.ic_mic, stringResource(R.string.voice_mode), tint = MaterialTheme.colorScheme.onPrimary) }
                 }
             }
         }
     }
+    if (voiceMode) VoiceMode(app) { voiceMode = false }
 
     proposal?.let { pr ->
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)

@@ -81,17 +81,20 @@ class Provider(
     }
 
     /** POST/GET with the key, inside [timeoutSec]; returns the body text of a 2xx answer. */
-    private suspend fun send(cfg: AiConfig, key: String, path: String, body: RequestBody?, timeoutSec: Int): String {
+    private suspend fun send(cfg: AiConfig, key: String, path: String, body: RequestBody?, timeoutSec: Int): String =
+        sendBytes(cfg, key, path, body, timeoutSec).decodeToString()
+
+    private suspend fun sendBytes(cfg: AiConfig, key: String, path: String, body: RequestBody?, timeoutSec: Int): ByteArray {
         val req = Request.Builder().url(url(cfg, path)).header("Authorization", "Bearer $key")
             .apply { if (body != null) post(body) }.build()
         try {
             return withTimeout(timeoutSec * 1000L) {
                 http.newCall(req).await().use { r ->
-                    val text = r.body.string()
+                    val bytes = r.body.bytes()
                     when {
                         r.code == 401 || r.code == 403 -> throw ProviderException(ProviderException.Kind.BAD_KEY, r.code)
-                        !r.isSuccessful -> throw ProviderException(ProviderException.Kind.HTTP, r.code, text.take(200))
-                        else -> text
+                        !r.isSuccessful -> throw ProviderException(ProviderException.Kind.HTTP, r.code, bytes.decodeToString().take(200))
+                        else -> bytes
                     }
                 }
             }
@@ -154,6 +157,39 @@ class Provider(
             val t = runCatching { json.parseToJsonElement(text).jsonObject["text"]?.jsonPrimitive?.contentOrNull }.getOrNull()
                 ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER)
             t.trim() to null
+        }
+    }
+
+    /**
+     * Text to speech: an MP3 of [text] in [voice]. ElevenLabs voices go through POST /audio/speech; OpenAI voices
+     * (marin, cedar) through an audio chat completion, since AvalAI's /audio/speech rejects gpt-audio (checked 2026-12-19).
+     */
+    suspend fun speech(text: String, model: String, voice: String, eleven: Boolean): ByteArray {
+        val (cfg, key) = base()
+        val input = text.take(4000)
+        return logged("tts", model) {
+            if (eleven) {
+                val body = buildJsonObject { put("model", model); put("voice", voice); put("input", input); put("response_format", "mp3") }
+                val audio = sendBytes(cfg, key, "/audio/speech", body.toString().toRequestBody("application/json".toMediaType()), cfg.timeoutSec)
+                // An error page with a 200 status would otherwise be played as noise.
+                if (audio.size < 256 || audio[0] == '{'.code.toByte()) throw ProviderException(ProviderException.Kind.BAD_ANSWER)
+                audio to null
+            } else {
+                val body = buildJsonObject {
+                    put("model", model)
+                    put("modalities", buildJsonArray { add(JsonPrimitive("text")); add(JsonPrimitive("audio")) })
+                    put("audio", buildJsonObject { put("voice", voice); put("format", "mp3") })
+                    put("messages", buildJsonArray {
+                        add(message("system", "Read the user's text aloud exactly as written, in its language, naturally. Say nothing else."))
+                        add(message("user", input))
+                    })
+                }
+                val text2 = send(cfg, key, "/chat/completions", body.toString().toRequestBody("application/json".toMediaType()), cfg.timeoutSec)
+                val data = runCatching { json.parseToJsonElement(text2).jsonObject }.getOrNull()
+                val b64 = data?.get("choices")?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
+                    ?.get("audio")?.jsonObject?.get("data")?.jsonPrimitive?.contentOrNull ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER)
+                Base64.getDecoder().decode(b64) to (data["usage"] as? JsonObject)
+            }
         }
     }
 

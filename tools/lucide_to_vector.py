@@ -11,7 +11,8 @@ from pathlib import Path
 ICONS = """plus check circle circle-check trash-2 calendar clock bell bell-ring repeat star settings x chevron-left
 chevron-right arrow-left arrow-right mic send square qr-code scan-line languages sun moon monitor battery-warning
 refresh-cw cloud-off camera lightbulb user-round-check list-todo message-circle sparkles undo-2 pencil tag volume-2
-image log-out wifi-off info keyboard calendar-clock sunrise sunset chart-column""".split()
+image log-out wifi-off info keyboard calendar-clock sunrise sunset chart-column
+mic-off audio-lines play""".split()
 
 
 def num(v: str) -> float:

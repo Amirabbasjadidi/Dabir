@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import io.github.amirabbasjadidi.dabir.voice.Speaker
+import io.github.amirabbasjadidi.dabir.voice.Voices
 import java.time.ZoneId
 import java.util.Locale
 
@@ -41,6 +43,17 @@ class DabirApp : Application() {
     private val voices by lazy { mapOf("fa" to Piper(this, "fa"), "en" to Piper(this, "en")) }
     /** The on-device voice for [lang]. */
     fun piper(lang: String): Piper = voices.getValue(if (lang == "fa") "fa" else "en")
+
+    /** The reply in the chosen AI voice, or null when spoken replies use the device voice. Throws on provider errors. */
+    suspend fun aiSpeech(text: String, lang: String, voiceId: String? = null): ByteArray? {
+        val p = prefs.state.value
+        if (voiceId == null && (p.voiceEngine != "ai" || !ai.configured)) return null
+        val v = Voices.find(voiceId ?: p.voices[lang] ?: Voices.DEFAULT.getValue(if (lang == "fa") "fa" else "en"), p.customVoices) ?: return null
+        val c = aiSettings.state.value
+        return ai.speech(text, if (v.eleven) c.elevenModel else c.ttsModel, v.id, v.eleven)
+    }
+
+    fun speaker(context: Context) = Speaker(context, ::piper) { t, l -> aiSpeech(t, l) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {

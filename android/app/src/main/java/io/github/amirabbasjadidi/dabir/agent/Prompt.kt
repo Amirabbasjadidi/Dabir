@@ -64,6 +64,16 @@ Rules:
         "fa" to "این دستور با صدا یا عکس آمده: کارهای تغییردهنده فقط پیشنهاد می‌شوند و کاربر تأیید می‌کند. در پاسخ بگو چه کاری انجام خواهد شد.",
         "en" to "This command came by voice or photo: changes are only proposed and the user confirms them. Say what will be done.",
     )
+    val TALK_NOTE = mapOf(
+        "fa" to "این یک گفت‌وگوی صوتی زنده است و پاسخت با صدا خوانده می‌شود. قبل از هر تغییر (افزودن، جابه‌جایی، تیک زدن، حذف) " +
+            "اول خیلی کوتاه بگو چه می‌کنی و بپرس «انجام بدم؟»؛ فقط وقتی کاربر در پیام بعدی موافقت کرد («آره»، «باشه»، «بزن») انجامش بده. " +
+            "اگر هنگام موافقت چیزی را اصلاح کرد، با همان اصلاح انجام بده. اگر از اول صریحاً گفت «بدون پرسیدن ثبت کن»، بپرس نکن. " +
+            "پاسخ‌ها کوتاه و محاوره‌ای باشند؛ برای فهرست‌های بلند فقط چند مورد اول را بگو.",
+        "en" to "This is a live voice conversation; your reply is read aloud. Before any change (add, move, complete, delete) first say " +
+            "very briefly what you will do and ask \"Shall I?\"; make the change only when the user agrees in the next message (\"yes\", " +
+            "\"sure\", \"go ahead\"). If they correct something while agreeing, apply it with the correction. If they said up front to " +
+            "just do it, do not ask. Keep replies short and conversational; for long lists say only the first few items.",
+    )
     val THINK_NOTE = mapOf(
         "fa" to "حالت «با من فکر کن»: هم‌فکری کن، اولویت‌بندی پیشنهاد بده، و فقط اگر کاربر صریحاً خواست چیزی را تغییر بده. پاسخ می‌تواند کمی بلندتر باشد.",
         "en" to "\"Think with me\" mode: help the user think, suggest priorities, and change things only if explicitly asked. Replies may be a little longer.",
@@ -97,7 +107,7 @@ Rules:
 
     fun system(p: Profile, now: LocalDateTime, categories: List<String>, mode: String): String {
         val lang = if (p.lang == "fa") "fa" else "en"
-        val note = when (mode) { "plan" -> PLAN_NOTE.getValue(lang); "think" -> THINK_NOTE.getValue(lang); else -> "" }
+        val note = when (mode) { "plan" -> PLAN_NOTE.getValue(lang); "talk" -> TALK_NOTE.getValue(lang); "think" -> THINK_NOTE.getValue(lang); else -> "" }
         val sep = if (lang == "fa") "، " else ", "
         return (if (lang == "fa") SYSTEM_FA else SYSTEM_EN)
             .replace("{name}", p.name.ifBlank { if (lang == "fa") "کاربر" else "the user" })

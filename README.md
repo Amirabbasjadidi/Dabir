@@ -31,15 +31,16 @@ AvalAI), with your own key. Without a key, the task list, reminders and reports 
 
 ## Features
 
-- **Commands by voice or text.** Hold the mic and talk, or type. Dabir adds, moves, completes and deletes tasks,
-  and every change can be undone in one tap.
+- **Talk to it.** Tap the mic for a full-screen voice chat: just speak, Dabir answers aloud and keeps listening.
+  It asks before changing anything ("Shall I add these three for tomorrow?"), and you answer "yes" or correct it.
+  Or type a command. Every change can be undone in one tap.
 - **Plan first when it matters.** Changes to several tasks are shown as a plan you can tick and confirm.
 - **Reminders that ring on time**, including repeating tasks and persistent reminders that keep nagging until done.
 - **Follow-ups**: "Check with Mr. Rostami about the quote next Wednesday" becomes a follow-up with a reminder.
 - **Morning brief and evening review**, and a **weekly report** with completed work by day and by category.
 - **Think with me**: a separate chat for planning out loud, with a stronger model.
 - **Notebook photos**: photograph a handwritten list and Dabir turns it into tasks.
-- **Voice on the phone, in Persian or English**: replies are read aloud with an offline Piper voice for the app's language (optional 67 MB download that continues in the background; save it as a file to install on another phone).
+- **A natural AI voice, or a free offline one**: replies can use an AI voice (ElevenLabs voices such as Aylin and Peyman for Persian, or OpenAI's marin and cedar; you can add any ElevenLabs voice by its link), paid per reply through your AI service. Or use the free offline Piper voice for the app's language (optional 67 MB download).
 - **Persian or English interface, Jalali or Gregorian calendar**, your choice of first weekday, and your own categories; light and dark themes.
 - **New-version notice**: when a new release is out, a notification links to its GitHub page (Dabir never installs anything by itself; you can turn this off).
 - **Private by design**: tasks stay on the phone; the API key is encrypted with the Android Keystore and left out
