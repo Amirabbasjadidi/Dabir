@@ -2,4 +2,6 @@
 <!-- The camera app writes notebook photos here; they are deleted after upload. -->
 <paths>
     <cache-path name="photos" path="photos/" />
+    <!-- Debug logs shared through the share sheet. -->
+    <cache-path name="debug" path="debug/" />
 </paths>

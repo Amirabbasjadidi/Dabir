@@ -44,7 +44,7 @@ import java.time.LocalDate
 @Composable
 fun <T> StateFlow<T>.collectAsStateWithLifecycleCompat(): State<T> = collectAsState()
 
-enum class Route { HOME, SETTINGS, BATTERY, AI, REPORT, THINK }
+enum class Route { HOME, SETTINGS, BATTERY, AI, REPORT, THINK, DEBUG }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,11 +73,12 @@ fun DabirRoot(app: DabirApp, openTaskId: String?, openBrief: String? = null) {
                 when (route) {
                     Route.HOME -> Home(app, snackbar, openTaskId, openBrief, onSettings = { route = Route.SETTINGS }, onBattery = { route = Route.BATTERY },
                         onReport = { route = Route.REPORT }, onThink = { route = Route.THINK })
-                    Route.SETTINGS -> SettingsScreen({ route = Route.HOME }, { route = Route.BATTERY }, { route = Route.AI })
+                    Route.SETTINGS -> SettingsScreen({ route = Route.HOME }, { route = Route.BATTERY }, { route = Route.AI }, { route = Route.DEBUG })
                     Route.BATTERY -> BatteryGuide { route = Route.SETTINGS }
                     Route.REPORT -> ReportScreen { route = Route.HOME }
                     Route.THINK -> ThinkScreen { route = Route.HOME }
                     Route.AI -> AiSettingsScreen { route = Route.SETTINGS }
+                    Route.DEBUG -> DebugLogScreen { route = Route.SETTINGS }
                 }
             }
         }

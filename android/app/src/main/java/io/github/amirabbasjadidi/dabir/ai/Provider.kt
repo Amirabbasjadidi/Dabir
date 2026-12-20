@@ -32,7 +32,10 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** Why a call failed, so the UI can say it in the user's language. */
-class ProviderException(val kind: Kind, val status: Int = 0, detail: String = "") : Exception("$kind $status $detail".trim()) {
+class ProviderException(val kind: Kind, val status: Int = 0, detail: String = "", val body: String = "") : Exception("$kind $status $detail".trim()) {
+    /** Out of credit or over the request limit (AvalAI answers 429 for both). */
+    val limited get() = status == 429
+
     enum class Kind { NOT_CONFIGURED, NO_VISION_MODEL, INSECURE_URL, BAD_KEY, NETWORK, TIMEOUT, HTTP, BAD_ANSWER }
 }
 
@@ -56,6 +59,7 @@ class Provider(
     private val config: () -> AiConfig,
     private val apiKey: () -> String?,
     private val usage: UsageSink = UsageSink {},
+    private val debug: DebugSink = DebugSink {},
     private val http: OkHttpClient = OkHttpClient.Builder().callTimeout(0, TimeUnit.SECONDS).readTimeout(300, TimeUnit.SECONDS).build(),
 ) {
     val configured get() = !apiKey().isNullOrBlank()
@@ -92,8 +96,8 @@ class Provider(
                 http.newCall(req).await().use { r ->
                     val bytes = r.body.bytes()
                     when {
-                        r.code == 401 || r.code == 403 -> throw ProviderException(ProviderException.Kind.BAD_KEY, r.code)
-                        !r.isSuccessful -> throw ProviderException(ProviderException.Kind.HTTP, r.code, bytes.decodeToString().take(200))
+                        r.code == 401 || r.code == 403 -> throw ProviderException(ProviderException.Kind.BAD_KEY, r.code, body = bytes.decodeToString())
+                        !r.isSuccessful -> bytes.decodeToString().let { throw ProviderException(ProviderException.Kind.HTTP, r.code, it.take(200), it) }
                         else -> bytes
                     }
                 }
@@ -101,25 +105,31 @@ class Provider(
         } catch (e: TimeoutCancellationException) {
             throw ProviderException(ProviderException.Kind.TIMEOUT)
         } catch (e: IOException) {
-            throw ProviderException(ProviderException.Kind.NETWORK, 0, e.javaClass.simpleName)
+            throw ProviderException(ProviderException.Kind.NETWORK, 0, e.javaClass.simpleName, "${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
-    private suspend fun <T> logged(kind: String, model: String, block: suspend () -> Pair<T, JsonObject?>): T {
+    private suspend fun <T> logged(kind: String, model: String, endpoint: String, chars: Int, block: suspend () -> Pair<T, JsonObject?>): T {
         val started = System.currentTimeMillis()
+        val debugKind = if (kind in setOf("stt", "tts", "vision")) kind else "chat"
         try {
             val (value, u) = block()
-            usage.record(Usage(kind, model, true, System.currentTimeMillis() - started,
+            val ms = System.currentTimeMillis() - started
+            usage.record(Usage(kind, model, true, ms,
                 u?.get("prompt_tokens")?.jsonPrimitive?.intOrNull ?: 0, u?.get("completion_tokens")?.jsonPrimitive?.intOrNull ?: 0))
+            debug.record(DebugEntry(started, debugKind, "provider", model, endpoint, 200, true, ms = ms, chars = chars))
             return value
         } catch (e: ProviderException) {
-            usage.record(Usage(kind, model, false, System.currentTimeMillis() - started, error = e.message?.take(300)))
+            val ms = System.currentTimeMillis() - started
+            usage.record(Usage(kind, model, false, ms, error = e.message?.take(300)))
+            debug.record(DebugEntry(started, debugKind, "provider", model, endpoint, e.status, false, "${e.kind}: ${e.body}".trimEnd(' ', ':'), ms, chars))
             throw e
         }
     }
 
     private suspend fun chatOnce(cfg: AiConfig, key: String, model: String, messages: List<JsonObject>, tools: JsonArray?,
-                                 timeoutSec: Int, kind: String): JsonObject = logged(kind, model) {
+                                 timeoutSec: Int, kind: String): JsonObject =
+        logged(kind, model, "/chat/completions", messages.sumOf { (it["content"] as? JsonPrimitive)?.contentOrNull?.length ?: 0 }) {
         val body = buildJsonObject {
             put("model", model)
             put("messages", JsonArray(messages))
@@ -128,7 +138,7 @@ class Provider(
         val text = send(cfg, key, "/chat/completions", body, timeoutSec)
         val data = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
         val msg = data?.get("choices")?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
-            ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER)
+            ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER, body = text.take(2000))
         msg to (data["usage"] as? JsonObject)
     }
 
@@ -148,7 +158,7 @@ class Provider(
     /** Speech to text. [prompt] carries the user's vocabulary (names and brands). */
     suspend fun transcribe(audio: ByteArray, fileName: String, mime: String, language: String, prompt: String = ""): String {
         val (cfg, key) = base()
-        return logged("stt", cfg.sttModel) {
+        return logged("stt", cfg.sttModel, "/audio/transcriptions", 0) {
             val body = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("model", cfg.sttModel).addFormDataPart("response_format", "json")
                 // AvalAI's gpt-transcribe wants "languages" and rejects "language"; without either it detects the language.
@@ -157,7 +167,7 @@ class Provider(
                 .addFormDataPart("file", fileName, audio.toRequestBody(mime.toMediaType())).build()
             val text = send(cfg, key, "/audio/transcriptions", body, cfg.timeoutSec)
             val t = runCatching { json.parseToJsonElement(text).jsonObject["text"]?.jsonPrimitive?.contentOrNull }.getOrNull()
-                ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER)
+                ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER, body = text.take(2000))
             t.trim() to null
         }
     }
@@ -169,12 +179,12 @@ class Provider(
     suspend fun speech(text: String, model: String, voice: String, eleven: Boolean): ByteArray {
         val (cfg, key) = base()
         val input = text.take(4000)
-        return logged("tts", model) {
+        return logged("tts", model, if (eleven) "/audio/speech" else "/chat/completions", input.length) {
             if (eleven) {
                 val body = buildJsonObject { put("model", model); put("voice", voice); put("input", input); put("response_format", "mp3") }
                 val audio = sendBytes(cfg, key, "/audio/speech", body.toString().toRequestBody("application/json".toMediaType()), cfg.timeoutSec)
                 // An error page with a 200 status would otherwise be played as noise.
-                if (audio.size < 256 || audio[0] == '{'.code.toByte()) throw ProviderException(ProviderException.Kind.BAD_ANSWER)
+                if (audio.size < 256 || audio[0] == '{'.code.toByte()) throw ProviderException(ProviderException.Kind.BAD_ANSWER, body = audio.decodeToString().take(2000))
                 audio to null
             } else {
                 val body = buildJsonObject {
@@ -189,7 +199,7 @@ class Provider(
                 val text2 = send(cfg, key, "/chat/completions", body.toString().toRequestBody("application/json".toMediaType()), cfg.timeoutSec)
                 val data = runCatching { json.parseToJsonElement(text2).jsonObject }.getOrNull()
                 val b64 = data?.get("choices")?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
-                    ?.get("audio")?.jsonObject?.get("data")?.jsonPrimitive?.contentOrNull ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER)
+                    ?.get("audio")?.jsonObject?.get("data")?.jsonPrimitive?.contentOrNull ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER, body = text2.take(2000))
                 Base64.getDecoder().decode(b64) to (data["usage"] as? JsonObject)
             }
         }

@@ -138,6 +138,9 @@ class MockAi : Dispatcher() {
         if (auth == "" || auth == "Bearer " || auth == "Bearer bad-key") {
             return MockResponse.Builder().code(401).body("""{"error":{"message":"invalid api key"}}""").build()
         }
+        if (auth == "Bearer limited-key") { // AvalAI's answer when the credit is used up (docs.avalai.ir, error handling)
+            return MockResponse.Builder().code(429).body("""{"error":{"message":"You have insufficient credit to complete this request.","code":"insufficient_quota"}}""").build()
+        }
         val path = request.url.encodedPath
         return when {
             path.endsWith("/models") -> ok(buildJsonObject {

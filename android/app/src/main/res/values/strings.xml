@@ -289,4 +289,19 @@
     <string name="stt_note_fast">Whisper روی Groq؛ سریع و ارزان</string>
     <string name="stt_note_scribe">Scribe از ElevenLabs؛ دقیق، گران‌تر</string>
     <string name="stt_note_custom">مدلی که خودتان وارد کرده بودید</string>
+    <string name="ai_limited">اعتبار تمام شده یا به سقف درخواست‌ها رسیده‌اید.</string>
+    <string name="debug">عیب‌یابی</string>
+    <string name="debug_mode">حالت عیب‌یابی</string>
+    <string name="debug_hint">خطاهای کامل سرویس‌های هوش مصنوعی را نگه می‌دارد و کنار پیام خطا نشان می‌دهد. پس از ۲۴ ساعت خودش خاموش می‌شود. کلیدها و صدا هرگز ثبت نمی‌شوند.</string>
+    <string name="debug_until">روشن است تا %1$s (بعد خودش خاموش می‌شود).</string>
+    <string name="debug_every_call">ثبت همهٔ درخواست‌ها، نه فقط خطاها</string>
+    <string name="debug_log">گزارش عیب‌یابی</string>
+    <string name="debug_all">همه</string>
+    <string name="debug_failures">فقط خطاها</string>
+    <string name="debug_copy">رونوشت</string>
+    <string name="debug_share_txt">ذخیره یا ارسال (txt)</string>
+    <string name="debug_share_json">ذخیره یا ارسال (json)</string>
+    <string name="debug_clear">پاک کردن</string>
+    <string name="debug_count">%1$s مورد (حداکثر %2$s)</string>
+    <string name="debug_empty">چیزی ثبت نشده است.</string>
 </resources>

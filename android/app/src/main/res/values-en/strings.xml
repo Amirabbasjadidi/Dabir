@@ -289,4 +289,19 @@
     <string name="stt_note_fast">Whisper on Groq; fast and cheap</string>
     <string name="stt_note_scribe">ElevenLabs Scribe; accurate, costs more</string>
     <string name="stt_note_custom">A model you typed in earlier</string>
+    <string name="ai_limited">Out of credit or request limit reached.</string>
+    <string name="debug">Troubleshooting</string>
+    <string name="debug_mode">Debug mode</string>
+    <string name="debug_hint">Keeps the full error text from AI services and shows it next to error messages. Turns itself off after 24 hours. Keys and audio are never recorded.</string>
+    <string name="debug_until">On until %1$s (then it turns itself off).</string>
+    <string name="debug_every_call">Record every call, not only failures</string>
+    <string name="debug_log">Debug log</string>
+    <string name="debug_all">All</string>
+    <string name="debug_failures">Failures only</string>
+    <string name="debug_copy">Copy</string>
+    <string name="debug_share_txt">Save or share (.txt)</string>
+    <string name="debug_share_json">Save or share (.json)</string>
+    <string name="debug_clear">Clear</string>
+    <string name="debug_count">%1$s entries (at most %2$s)</string>
+    <string name="debug_empty">Nothing recorded.</string>
 </resources>
