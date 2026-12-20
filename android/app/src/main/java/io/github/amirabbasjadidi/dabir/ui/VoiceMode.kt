@@ -80,6 +80,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.sin
 
@@ -106,6 +107,7 @@ fun VoiceMode(app: DabirApp, image: ByteArray? = null, conversation: String? = n
     var heard by remember { mutableStateOf("") }
     var reply by remember { mutableStateOf("") }
     var note by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf<ProviderException?>(null) }
     var conversation by remember { mutableStateOf(conversation) }
     val done = remember { mutableStateListOf<Done>() }
     var info by remember { mutableStateOf(false) }
@@ -149,9 +151,12 @@ fun VoiceMode(app: DabirApp, image: ByteArray? = null, conversation: String? = n
                 r.undo?.let { u -> done.add(0, Done(r.actions.joinToString(if (p.persian) "؛ " else "; ") { it.summary }.ifEmpty { r.reply }, u)) }
             } catch (e: ProviderException) {
                 reply = context.aiError(e)
+                failed = e
             }
             phase = Phase.SPEAKING
             speaker.say(reply, p.lang)
+            // After an error, wait before listening again so a broken key or a 429 never becomes a fast request loop.
+            failed?.let { delay(if (it.limited) LIMITED_PAUSE_MS else ERROR_PAUSE_MS); failed = null }
             if (p.voiceEngine == "ai" && speaker.aiError != null) note = context.getString(R.string.vm_ai_voice_failed)
         }
     }
@@ -323,3 +328,6 @@ private fun AddVoiceDialog(onAdd: (Voice) -> Unit, onDismiss: () -> Unit) {
             Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
 }
+
+private const val ERROR_PAUSE_MS = 3_000L
+private const val LIMITED_PAUSE_MS = 15_000L

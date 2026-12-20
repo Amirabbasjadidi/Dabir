@@ -85,7 +85,7 @@ fun ignoringBattery(context: android.content.Context) =
     context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, onAi: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, onAi: () -> Unit, onDebugLog: () -> Unit) {
     val app = DabirApp.get(LocalContext.current)
     val p by app.prefs.state.collectAsState()
     Screen(stringResource(R.string.settings), onBack) {
@@ -112,6 +112,7 @@ fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, onAi: () -> U
             CheckUpdates()
             BackupSettings()
             OutlinedButton(onClick = onBatteryGuide) { Text(stringResource(R.string.battery_guide)) }
+            DebugSettings(onDebugLog)
         }
     }
 }

@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import io.github.amirabbasjadidi.dabir.agent.Agent
 import io.github.amirabbasjadidi.dabir.agent.Prompt
 import io.github.amirabbasjadidi.dabir.ai.AiSettings
+import io.github.amirabbasjadidi.dabir.ai.DebugLog
 import io.github.amirabbasjadidi.dabir.ai.Provider
 import io.github.amirabbasjadidi.dabir.ai.SecretStore
 import io.github.amirabbasjadidi.dabir.data.Backup
@@ -41,6 +42,10 @@ class DabirApp : Application() {
     lateinit var ai: Provider
     lateinit var agent: Agent
     val briefs by lazy { Briefs(this) }
+    /** Debug mode's log of AI calls (Settings → Debug mode). */
+    val debug by lazy { DebugLog(java.io.File(filesDir, "debug-log.json"), getSharedPreferences("debug", MODE_PRIVATE)).also { d ->
+        d.secrets = { listOfNotNull(secrets.apiKey()) }
+    } }
     private val voices by lazy { mapOf("fa" to Piper(this, "fa"), "en" to Piper(this, "en")) }
     /** The on-device voice for [lang]. */
     fun piper(lang: String): Piper = voices.getValue(if (lang == "fa") "fa" else "en")
@@ -83,7 +88,7 @@ class DabirApp : Application() {
         reminders.createChannels()
         secrets = SecretStore(this)
         aiSettings = AiSettings(this)
-        ai = Provider({ aiSettings.state.value }, { secrets.apiKey() }, RoomUsage(db.tasks()))
+        ai = Provider({ aiSettings.state.value }, { secrets.apiKey() }, RoomUsage(db.tasks()), debug)
         agent = Agent(ai, repo, RoomConversations(db.tasks()),
             profile = { prefs.state.value.let { Prompt.Profile(it.userName, it.lang, it.tone, it.vocabulary, ZoneId.systemDefault().id) } },
             thinkModel = { aiSettings.state.value.thinkModel }, morningTime = { prefs.state.value.morning },
