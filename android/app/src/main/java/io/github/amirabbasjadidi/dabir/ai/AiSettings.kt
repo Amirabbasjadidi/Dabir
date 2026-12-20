@@ -18,10 +18,17 @@ data class AiConfig(
 ) {
     companion object {
         const val DEFAULT_BASE_URL = "https://api.avalai.ir/v1"
-        /** Speech-to-text models offered in AI settings, default first. */
-        val STT_MODELS = listOf("gpt-transcribe", "groq.whisper-large-v3-turbo", "scribe_v3")
-        /** The default before v1.7.0; a saved copy of it (Save writes every field) follows the new default. */
-        const val OLD_STT_DEFAULT = "gpt-4o-mini-transcribe"
+        /**
+         * Speech-to-text models offered in AI settings, default first. All are accepted by AvalAI's
+         * /audio/transcriptions (its full list: gpt-4o-mini-transcribe, gpt-4o-transcribe, gpt-4o-transcribe-diarize,
+         * whisper-1, groq.whisper-large-v3, groq.whisper-large-v3-turbo, scribe_v1, scribe_v2).
+         */
+        val STT_MODELS = listOf("gpt-4o-mini-transcribe", "gpt-4o-transcribe", "groq.whisper-large-v3-turbo", "scribe_v2")
+        /** Offered in v1.7.0–1.8.0 but rejected by the endpoint; a saved one becomes the default on update. */
+        val RETIRED_STT = setOf("gpt-transcribe", "scribe_v3")
+
+        /** The model to use for a saved [saved] one. */
+        fun sttModel(saved: String) = if (saved in RETIRED_STT) STT_MODELS.first() else saved
     }
 }
 
@@ -34,7 +41,7 @@ class AiSettings(context: Context) {
         AiConfig(
             baseUrl = sp.getString("baseUrl", d.baseUrl)!!, mainModel = sp.getString("mainModel", d.mainModel)!!,
             fallbackModel = sp.getString("fallbackModel", d.fallbackModel)!!, thinkModel = sp.getString("thinkModel", d.thinkModel)!!,
-            sttModel = sp.getString("sttModel", d.sttModel)!!.let { if (it == AiConfig.OLD_STT_DEFAULT) d.sttModel else it }, visionModel = sp.getString("visionModel", d.visionModel)!!,
+            sttModel = AiConfig.sttModel(sp.getString("sttModel", d.sttModel)!!), visionModel = sp.getString("visionModel", d.visionModel)!!,
             timeoutSec = sp.getInt("timeoutSec", d.timeoutSec), fallbackAfterSec = sp.getInt("fallbackAfterSec", d.fallbackAfterSec),
         )
     }

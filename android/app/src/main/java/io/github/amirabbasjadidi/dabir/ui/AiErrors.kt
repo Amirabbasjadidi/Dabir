@@ -27,5 +27,6 @@ else when ((e as? ProviderException)?.kind) {
     Kind.TIMEOUT -> getString(R.string.ai_timeout)
     Kind.HTTP -> getString(R.string.ai_http, (e as ProviderException).status)
     Kind.BAD_ANSWER -> getString(R.string.ai_bad_answer)
+    Kind.UNSUPPORTED_MODEL -> getString(R.string.ai_stt_unsupported)
     null -> e.message ?: e.javaClass.simpleName
 }
