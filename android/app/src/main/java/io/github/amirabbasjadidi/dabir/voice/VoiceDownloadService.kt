@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Downloads and installs a voice (Persian or English) in a foreground service, so it keeps going when the user leaves the
+ * Downloads and installs an on-device voice ([VoicePack.key]: a Piper language, or tiny-ava) in a foreground service, so it keeps going when the user leaves the
  * screen or the app. Progress is shown in a notification and in [state].
  */
 class VoiceDownloadService : Service() {
@@ -39,10 +39,15 @@ class VoiceDownloadService : Service() {
         private val _state = MutableStateFlow<State>(State.Idle)
         val state: StateFlow<State> = _state
 
-        fun start(context: Context, lang: String) {
+        /** Which voice is downloading (its key), for the screen that shows the progress. */
+        var key: String? = null
+            private set
+
+        fun start(context: Context, key: String) {
             if (_state.value is State.Running) return
             _state.value = State.Running(0f)
-            ContextCompat.startForegroundService(context, Intent(context, VoiceDownloadService::class.java).putExtra("lang", lang))
+            this.key = key
+            ContextCompat.startForegroundService(context, Intent(context, VoiceDownloadService::class.java).putExtra("key", key))
         }
     }
 
@@ -51,8 +56,8 @@ class VoiceDownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val lang = intent?.getStringExtra("lang") ?: "fa"
-        val c = localized(lang) // the voice's language names it in the notification
+        val key = intent?.getStringExtra("key") ?: "fa"
+        val c = localized()
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -67,7 +72,7 @@ class VoiceDownloadService : Service() {
         job = DabirApp.get(this).scope.launch {
             var shown = -1
             val end = try {
-                DabirApp.get(this@VoiceDownloadService).piper(lang).download({ f ->
+                DabirApp.get(this@VoiceDownloadService).voicePack(key).download({ f ->
                     _state.value = State.Running(f)
                     val p = (f * 100).toInt()
                     if (p != shown) { shown = p; nm.notify(ID, note(p)) }

@@ -343,6 +343,15 @@
     <string name="tts_path">مسیر فیلد، مثل data.audio</string>
     <string name="tts_voices">صداها، جدا با کاما</string>
     <string name="tts_custom_hint">در روش GET، {text} و {voice} را در نشانی بگذارید. نشانی باید https باشد (جز شبکهٔ خانگی).</string>
+    <string name="tts_tinyava">تاینی‌آوا (آفلاین)</string>
+    <string name="tts_tinyava_note">آفلاین، رایگان، سبک؛ فارسی + انگلیسی</string>
+    <string name="tts_tinyava_missing">تاینی‌آوا هنوز دانلود نشده؛ آن را از بخش صدای آفلاین پایین بگیرید. تا آن موقع پایپر می‌خواند.</string>
+    <string name="tts_fallback">اگر موتور کار نکرد، اول با</string>
+    <string name="tinyava_ready">تاینی‌آوا آماده است.</string>
+    <string name="tinyava_missing">تاینی‌آوا نصب نشده است.</string>
+    <string name="tinyava_download">دریافت تاینی‌آوا (حدود ۴۰ مگابایت)</string>
+    <string name="tinyava_credit">تاینی‌آوا: مدل مهدی اللهیاری (OncillaAI)، با مجوز CC BY 4.0</string>
+    <string name="tinyava_model">صفحهٔ مدل تاینی‌آوا</string>
     <string name="tts_offline">صدای آفلاین (پشتیبان همهٔ موتورها)</string>
     <string name="tts_cache">حافظهٔ صداها</string>
     <string name="tts_cache_used">%1$s از %2$s مگابایت پر است.</string>

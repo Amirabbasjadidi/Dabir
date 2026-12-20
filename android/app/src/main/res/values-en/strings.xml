@@ -151,7 +151,7 @@
     <string name="widget_add">Add task</string>
     <string name="widget_description">Today and overdue tasks, tick them off</string>
     <string name="error_network">Could not reach the AI service. Check the network (or VPN) and the address.</string>
-    <string name="voice_download">Download the English voice (about 67 MB)</string>
+    <string name="voice_download">Download the English voice (about 36 MB)</string>
     <string name="voice_import">From file</string>
     <string name="voice_remove">Remove voice</string>
     <string name="voice_missing">The English voice is not installed yet; the phone\'s voice is used meanwhile.</string>
@@ -343,6 +343,15 @@
     <string name="tts_path">Field path, e.g. data.audio</string>
     <string name="tts_voices">Voices, comma-separated</string>
     <string name="tts_custom_hint">For GET, put {text} and {voice} in the URL. The URL must be https (except on a home network).</string>
+    <string name="tts_tinyava">tiny-ava (offline)</string>
+    <string name="tts_tinyava_note">offline, free, light; Persian + English</string>
+    <string name="tts_tinyava_missing">tiny-ava is not downloaded yet; get it in the offline voice section below. Piper reads until then.</string>
+    <string name="tts_fallback">When an engine fails, first try</string>
+    <string name="tinyava_ready">tiny-ava is ready.</string>
+    <string name="tinyava_missing">tiny-ava is not installed.</string>
+    <string name="tinyava_download">Download tiny-ava (about 40 MB)</string>
+    <string name="tinyava_credit">tiny-ava: model by Mehdi Allahyari (OncillaAI), licensed CC BY 4.0</string>
+    <string name="tinyava_model">tiny-ava model page</string>
     <string name="tts_offline">Offline voice (the fallback for every engine)</string>
     <string name="tts_cache">Audio cache</string>
     <string name="tts_cache_used">%1$s of %2$s MB used.</string>

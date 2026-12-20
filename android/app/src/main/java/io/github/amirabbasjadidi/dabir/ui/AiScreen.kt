@@ -43,6 +43,7 @@ import io.github.amirabbasjadidi.dabir.ai.UrlRules
 import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
 import io.github.amirabbasjadidi.dabir.voice.VoiceDownloadService
+import io.github.amirabbasjadidi.dabir.voice.VoicePack
 import kotlinx.coroutines.launch
 
 /** AI provider: base URL, API key (Android Keystore), model names, timeouts, tests and the usage log (docs/AGENT.md). */
@@ -177,13 +178,16 @@ fun AssistantSection(onAi: () -> Unit) {
 
 /** The on-device voice for the app's language: ready, or download it (pinned checksum) / import a voice zip from a file. */
 @Composable
-fun VoiceSection(app: DabirApp) {
+fun VoiceSection(app: DabirApp, pack: VoicePack? = null, ready: Int = R.string.voice_ready, missing: Int = R.string.voice_missing,
+                 downloadLabel: Int = R.string.voice_download) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val download by VoiceDownloadService.state.collectAsState()
+    val state by VoiceDownloadService.state.collectAsState()
     val p by app.prefs.state.collectAsState()
-    val piper = app.piper(p.lang)
-    var installed by remember { mutableStateOf(piper.installed) }
+    val piper = pack ?: app.piper(p.lang)
+    // One download runs at a time; only the voice being downloaded shows its progress.
+    val download = state.takeIf { VoiceDownloadService.key == piper.key } ?: VoiceDownloadService.State.Idle
+    var installed by remember(piper) { mutableStateOf(piper.installed) }
     var busy by remember { mutableStateOf<Int?>(null) } // a string id while importing or saving a file
     var message by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(download) {
@@ -217,17 +221,18 @@ fun VoiceSection(app: DabirApp) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         installed -> Column {
-            Text(stringResource(R.string.voice_ready), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(ready), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                TextButton(onClick = { save.launch("dabir-voice-${p.lang}.zip") }) { Text(stringResource(R.string.voice_export)) }
+                TextButton(onClick = { save.launch("dabir-voice-${piper.key}.zip") }) { Text(stringResource(R.string.voice_export)) }
                 TextButton(onClick = { message = null; scope.launch { piper.remove(); installed = false } }) { Text(stringResource(R.string.voice_remove)) }
             }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
-        else -> Notice(stringResource(R.string.voice_missing)) {
+        else -> Notice(stringResource(missing)) {
             Column {
                 // Stacked: the download label is long, and side by side it squeezes the other button.
-                OutlinedButton(onClick = { focus.clearFocus(); message = null; VoiceDownloadService.start(context, p.lang) }) { Text(stringResource(R.string.voice_download)) }
+                OutlinedButton(onClick = { focus.clearFocus(); message = null; VoiceDownloadService.start(context, piper.key) },
+                    enabled = state !is VoiceDownloadService.State.Running) { Text(stringResource(downloadLabel)) }
                 TextButton(onClick = { pick.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text(stringResource(R.string.voice_import)) }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }

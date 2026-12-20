@@ -1,0 +1,18 @@
+Dabir
+Copyright (c) 2026 Amirabbasjadidi. Licensed under the GNU GPL v3.0 (see LICENSE).
+
+This product uses or downloads the following third-party work. The full list, with every licence, is in
+THIRD_PARTY_NOTICES.md.
+
+tiny-ava (offline voice, downloaded on request, not in the APK)
+  Powered by tiny-ava (Mehdi Allahyari / OncillaAI).
+  Model: https://huggingface.co/mehdi-hf/tiny-ava (also mirrored at https://huggingface.co/cyberali32112/tiny-ava)
+  Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+  The model file is used unmodified. Its voices: Parisa and Mana (Persian; Mana-TTS data, CC0-1.0) and Maya
+  (English; n4ze3m/tiny-voca, CC BY 4.0).
+  Phonemiser: persian-g2p-tiny (Mehdi Allahyari), https://huggingface.co/mehdi-hf/persian-g2p-tiny, MIT.
+  English lexicon: tiny-voca, https://github.com/n4ze3m/tiny-voca, Apache-2.0.
+  The text front end in android/app/src/main/java/io/github/amirabbasjadidi/dabir/voice/tinyava/ is ported from
+  https://github.com/mallahyari/tiny-ava (Apache-2.0, Copyright Mehdi Allahyari / OncillaAI).
+
+ONNX Runtime (in the APK): Copyright (c) Microsoft Corporation, MIT licence, https://github.com/microsoft/onnxruntime

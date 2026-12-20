@@ -319,6 +319,8 @@ private fun AboutSection() {
             OutlinedButton(onClick = { open(SUPPORT_URL) }) {
                 Ic(R.drawable.ic_life_buoy, null, size = 18); Text(stringResource(R.string.about_support), Modifier.padding(start = Dimens.space2))
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TinyAvaCredit()
             Text(stringResource(R.string.about_version, "v" + BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
