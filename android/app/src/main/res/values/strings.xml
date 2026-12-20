@@ -359,4 +359,10 @@
     <string name="chat_full">گفت‌وگو با دبیر</string>
     <string name="chat_open_full">باز کردن گفت‌وگو در تمام صفحه</string>
     <string name="chat_hint">هر کاری داری بنویس یا بگو؛ همین‌جا انجام می‌شود و می‌توانی برگردانی. گفت‌وگوی نوار پایین همین است.</string>
+    <string name="about">دربارهٔ دبیر</string>
+    <string name="about_github">دبیر در گیت‌هاب</string>
+    <string name="about_star">برای حمایت از پروژه، لطفاً در گیت‌هاب به آن ستاره بدهید ⭐</string>
+    <string name="about_support">پشتیبانی</string>
+    <string name="about_support_text">اگر سؤال یا نیاز به پشتیبانی داشتید، از یکی از راه‌های ارتباطی داخل سایت با ما تماس بگیرید.</string>
+    <string name="about_version">نسخهٔ %1$s</string>
 </resources>

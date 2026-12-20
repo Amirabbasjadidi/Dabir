@@ -359,4 +359,10 @@
     <string name="chat_full">Chat with Dabir</string>
     <string name="chat_open_full">Open the chat full screen</string>
     <string name="chat_hint">Type or say what you need; it is done right here, with Undo. This is the same conversation as the bar at the bottom.</string>
+    <string name="about">About Dabir</string>
+    <string name="about_github">Dabir on GitHub</string>
+    <string name="about_star">To support the project, please give it a star on GitHub ⭐</string>
+    <string name="about_support">Support</string>
+    <string name="about_support_text">Have a question or need help? Contact us through one of the options on the website.</string>
+    <string name="about_version">Version %1$s</string>
 </resources>

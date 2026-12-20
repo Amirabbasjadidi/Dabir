@@ -44,6 +44,17 @@ import io.github.amirabbasjadidi.dabir.core.CalendarKind
 import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
 import io.github.amirabbasjadidi.dabir.ui.theme.ThemeMode
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDirection
+import io.github.amirabbasjadidi.dabir.BuildConfig
+import androidx.compose.ui.Alignment
 
 @Composable
 fun Chips(options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
@@ -113,6 +124,7 @@ fun SettingsScreen(onBack: () -> Unit, onBatteryGuide: () -> Unit, onAi: () -> U
             BackupSettings()
             OutlinedButton(onClick = onBatteryGuide) { Text(stringResource(R.string.battery_guide)) }
             DebugSettings(onDebugLog)
+            AboutSection()
         }
     }
 }
@@ -282,3 +294,36 @@ private fun BackupSettings() {
             dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(R.string.cancel)) } })
     }
 }
+
+/** About and support, at the bottom of Settings: the project on GitHub (a star helps), the support site, the version. */
+@Composable
+private fun AboutSection() {
+    val context = LocalContext.current
+    fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    SectionTitle(stringResource(R.string.about))
+    Surface(shape = RoundedCornerShape(16.dpx), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(Dimens.space4), verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = Dimens.tap).clip(RoundedCornerShape(12.dpx))
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.about_github)) { open(REPO_URL) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space3)) {
+                Ic(R.drawable.ic_github, null, size = 32, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.about_github), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("github.com/Amirabbasjadidi/Dabir", style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                        color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Text(stringResource(R.string.about_star), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(stringResource(R.string.about_support_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = { open(SUPPORT_URL) }) {
+                Ic(R.drawable.ic_life_buoy, null, size = 18); Text(stringResource(R.string.about_support), Modifier.padding(start = Dimens.space2))
+            }
+            Text(stringResource(R.string.about_version, "v" + BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private const val REPO_URL = "https://github.com/Amirabbasjadidi/Dabir"
+private const val SUPPORT_URL = "https://amirabbasjadidi.ir"
