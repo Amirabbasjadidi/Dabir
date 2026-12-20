@@ -149,7 +149,8 @@ class MockAi : Dispatcher() {
             path.endsWith("/audio/transcriptions") -> {
                 val body = request.body?.utf8().orEmpty()
                 val prompt = Regex("name=\"prompt\"\r\n\r\n([^\r]*)").find(body)?.groupValues?.get(1).orEmpty()
-                requests += buildJsonObject { put("path", "stt"); put("prompt", prompt) }
+                val field = { name: String -> Regex("name=\"$name\"\r\n(?:[^\r]*\r\n)?\r\n([^\r]*)").find(body)?.groupValues?.get(1) }
+                requests += buildJsonObject { put("path", "stt"); put("prompt", prompt); put("model", field("model")); put("language", field("language")) }
                 val text = body.substringAfter(TRANSCRIPT_MARKER, "").substringBefore("\r\n--").trim().ifEmpty { "فردا ساعت ده جلسه با کیان" }
                 ok(buildJsonObject { put("text", text) }.toString())
             }

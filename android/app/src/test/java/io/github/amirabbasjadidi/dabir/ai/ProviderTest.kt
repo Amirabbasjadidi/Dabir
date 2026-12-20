@@ -2,7 +2,9 @@ package io.github.amirabbasjadidi.dabir.ai
 
 import io.github.amirabbasjadidi.dabir.testing.MockAi
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import mockwebserver3.MockWebServer
 import org.junit.After
@@ -79,6 +81,17 @@ class ProviderTest {
         val text = provider.transcribe("....${MockAi.TRANSCRIPT_MARKER}فردا جلسه با آرش".toByteArray(), "v.m4a", "audio/mp4", "fa", "آرش، ماهگون")
         assertEquals("فردا جلسه با آرش", text)
         assertEquals("آرش، ماهگون", mock.requests.last()["prompt"]!!.let { (it as JsonPrimitive).content })
+    }
+
+    @Test fun sttModelsAndTheLanguageField() = runBlocking {
+        assertEquals("gpt-transcribe", AiConfig().sttModel)
+        provider.transcribe("audio".toByteArray(), "v.wav", "audio/wav", "fa")
+        // gpt-transcribe takes "languages" on AvalAI and rejects both together, so it gets none and detects the language.
+        assertEquals("gpt-transcribe", mock.requests.last()["model"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, mock.requests.last()["language"])
+        cfg = cfg.copy(sttModel = "groq.whisper-large-v3-turbo")
+        provider.transcribe("audio".toByteArray(), "v.wav", "audio/wav", "fa")
+        assertEquals("fa", mock.requests.last()["language"]!!.jsonPrimitive.content)
     }
 
     @Test fun readsPhotosOnlyWithAVisionModel() = runBlocking {

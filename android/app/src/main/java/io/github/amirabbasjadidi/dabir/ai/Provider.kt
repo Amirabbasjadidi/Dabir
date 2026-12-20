@@ -150,7 +150,9 @@ class Provider(
         val (cfg, key) = base()
         return logged("stt", cfg.sttModel) {
             val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-                .addFormDataPart("model", cfg.sttModel).addFormDataPart("language", language).addFormDataPart("response_format", "json")
+                .addFormDataPart("model", cfg.sttModel).addFormDataPart("response_format", "json")
+                // AvalAI's gpt-transcribe wants "languages" and rejects "language"; without either it detects the language.
+                .apply { if (!cfg.sttModel.startsWith("gpt-transcribe")) addFormDataPart("language", language) }
                 .apply { if (prompt.isNotBlank()) addFormDataPart("prompt", prompt.take(800)) }
                 .addFormDataPart("file", fileName, audio.toRequestBody(mime.toMediaType())).build()
             val text = send(cfg, key, "/audio/transcriptions", body, cfg.timeoutSec)

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import io.github.amirabbasjadidi.dabir.DabirApp
 import io.github.amirabbasjadidi.dabir.R
+import io.github.amirabbasjadidi.dabir.ai.AiConfig
 import io.github.amirabbasjadidi.dabir.ai.UrlRules
 import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
@@ -106,7 +107,11 @@ fun AiSettingsScreen(onBack: () -> Unit) {
             field(R.string.ai_main_model, c.mainModel, { c = c.copy(mainModel = it) })
             field(R.string.ai_fallback_model, c.fallbackModel, { c = c.copy(fallbackModel = it) })
             field(R.string.ai_think_model, c.thinkModel, { c = c.copy(thinkModel = it) })
-            field(R.string.ai_stt_model, c.sttModel, { c = c.copy(sttModel = it) })
+            // A model typed in by hand before v1.7.0 stays listed, so choosing nothing changes nothing.
+            Picker(stringResource(R.string.ai_stt_model), (AiConfig.STT_MODELS + c.sttModel).distinct().map {
+                Option(it, it, stringResource(when (it) { AiConfig.STT_MODELS[0] -> R.string.stt_note_default; AiConfig.STT_MODELS[1] -> R.string.stt_note_fast
+                    AiConfig.STT_MODELS[2] -> R.string.stt_note_scribe; else -> R.string.stt_note_custom }))
+            }, c.sttModel, { c = c.copy(sttModel = it) })
             field(R.string.ai_vision_model, c.visionModel, { c = c.copy(visionModel = it) })
             field(R.string.ai_tts_model, c.ttsModel, { c = c.copy(ttsModel = it) })
             field(R.string.ai_eleven_model, c.elevenModel, { c = c.copy(elevenModel = it) })
