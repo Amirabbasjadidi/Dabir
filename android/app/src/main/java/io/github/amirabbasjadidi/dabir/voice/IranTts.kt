@@ -3,7 +3,13 @@ package io.github.amirabbasjadidi.dabir.voice
 import io.github.amirabbasjadidi.dabir.ai.ProviderException
 import io.github.amirabbasjadidi.dabir.ai.UrlRules
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -144,7 +150,16 @@ class IranTts(
     /** MP3 pieces play back to back when simply joined. */
     private fun concat(parts: List<ByteArray>) = ByteArrayOutputStream().apply { parts.forEach { write(it) } }.toByteArray()
 
-    private fun call(req: Request): ByteArray = http.newCall(req).execute().use { r ->
+    /** Cancelling the coroutine cancels the request (a stopped reply pays for nothing more). */
+    private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { if (cont.isActive) cont.resumeWithException(e) }
+            override fun onResponse(call: Call, response: Response) { cont.resume(response) }
+        })
+    }
+
+    private suspend fun call(req: Request): ByteArray = http.newCall(req).await().use { r ->
         val bytes = r.body.bytes()
         when {
             r.code == 401 || r.code == 403 -> throw ProviderException(ProviderException.Kind.BAD_KEY, r.code, body = bytes.decodeToString())
@@ -159,11 +174,11 @@ class IranTts(
     private fun str(root: JsonElement, path: String, raw: ByteArray) = (at(root, path) as? JsonPrimitive)?.contentOrNull
         ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER, body = raw.decodeToString().take(2000))
 
-    private fun get(url: String, headers: Map<String, String> = emptyMap()): ByteArray =
+    private suspend fun get(url: String, headers: Map<String, String> = emptyMap()): ByteArray =
         call(Request.Builder().url(url).apply { headers.forEach { (n, v) -> header(n, v) } }.build())
 
     /** Avasho: a JSON request answers with a request id (HTTP 201), then the MP3 is downloaded by that id. */
-    private fun avasho(k: String, text: String, voice: String): ByteArray {
+    private suspend fun avasho(k: String, text: String, voice: String): ByteArray {
         val base = bases.getValue(AVASHO)
         val body = buildJsonObject { put("text", text); put("speaker", voice); put("speed", 1); put("timestamp", false) }
         val raw = call(Request.Builder().url("$base/request").header("gateway-token", k).header("accept", "application/json")
@@ -173,7 +188,7 @@ class IranTts(
     }
 
     /** Ariana: the key is a body field and the answer is the sound itself; a wrong key answers 200 with nothing. */
-    private fun ariana(k: String, text: String, voice: String): ByteArray {
+    private suspend fun ariana(k: String, text: String, voice: String): ByteArray {
         val body = buildJsonObject {
             put("Text", text); put("Speaker", voice); put("Format", "mp3"); put("Quality", "normal")
             for (f in listOf("SpeechSpeedLevel", "PitchLevel", "ToneLevel", "GainLevel", "PunctuationLevel", "BeginningSilence", "EndingSilence", "Base64Encode")) put(f, "0")
@@ -186,7 +201,7 @@ class IranTts(
     }
 
     /** Talkbot v2: a form request answers with a link to a WAV, kept for 24 hours. */
-    private fun talkbot(k: String, text: String, voice: String): ByteArray {
+    private suspend fun talkbot(k: String, text: String, voice: String): ByteArray {
         val raw = call(Request.Builder().url(bases.getValue(TALKBOT) + "/REQ").header("Authorization", "Bearer $k")
             .post(FormBody.Builder().add("text", text).add("voice_id", voice).build()).build())
         val doc = parse(raw)
@@ -197,7 +212,7 @@ class IranTts(
         return get(str(doc, "response.download", raw))
     }
 
-    private fun custom(k: String, text: String, voice: String): ByteArray {
+    private suspend fun custom(k: String, text: String, voice: String): ByteArray {
         val c = custom()
         val getMethod = c.method.equals("GET", ignoreCase = true)
         val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
