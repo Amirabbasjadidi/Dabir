@@ -267,12 +267,14 @@ fun TtsUsageSection(app: DabirApp, usage: List<TtsUsageSummary>) {
         val (price, unit) = TtsCost.parse(p.ttsPrices[u.engine])
         var priceText by remember(u.engine) { mutableStateOf(price?.let { TtsCost.plain(it) }.orEmpty()) }
         Column(Modifier.fillMaxWidth().padding(vertical = Dimens.space1), verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
-            Text(engineLabel(u.engine, lang), style = MaterialTheme.typography.titleSmall)
+            val free = u.engine in Engines.FREE
+            Text(if (free) stringResource(R.string.tts_free_engine, engineLabel(u.engine, lang)) else engineLabel(u.engine, lang),
+                style = MaterialTheme.typography.titleSmall)
             Text(if (p.caches(u.engine)) stringResource(R.string.tts_usage_line, n(u.chars.toString()), n("%.1f".format(java.util.Locale.US, minutes)),
                 n(u.cacheHits.toString()), n(u.failed.toString()))
                 else stringResource(R.string.tts_usage_line_nocache, n(u.chars.toString()), n("%.1f".format(java.util.Locale.US, minutes)), n(u.failed.toString())),
                 style = MaterialTheme.typography.bodyMedium)
-            if (u.engine != Engines.PIPER) {
+            if (!free) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     OutlinedTextField(priceText, { v -> priceText = v.filter { it.isDigit() || it == '.' }.take(9)
                         app.prefs.setTtsPrice(u.engine, "${priceText}|$unit") }, Modifier.width(140.dpx),

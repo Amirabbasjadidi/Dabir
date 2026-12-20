@@ -34,6 +34,8 @@ object Engines {
     val OFFLINE = listOf(PIPER, TINYAVA)
     /** Engines that go through the AI provider's key (the others need none, or their own). */
     val PROVIDER = setOf(GEMINI, OPENAI, ELEVEN)
+    /** Engines that cost nothing: no price field in the usage screen. The others (provider, Iranian, custom) are paid. */
+    val FREE = setOf(PIPER, TINYAVA, EDGE)
 
     /**
      * The on-device engines to try, in order, once [engine] failed or had nothing to say: Piper chosen reads with Piper
