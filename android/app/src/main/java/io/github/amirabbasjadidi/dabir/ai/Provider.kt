@@ -205,6 +205,24 @@ class Provider(
         }
     }
 
+    /**
+     * Gemini text to speech through the provider's POST /audio/speech (AvalAI, checked 2026-12-20): the voice is an object
+     * with a prebuilt voice name and a language code. The answer is audio bytes; WAV or bare PCM is turned into WAV.
+     */
+    suspend fun geminiSpeech(text: String, model: String, voice: String, lang: String): ByteArray {
+        val (cfg, key) = base()
+        val input = text.take(4000)
+        return logged("tts", model, "/audio/speech", input.length) {
+            val body = buildJsonObject {
+                put("model", model); put("input", input); put("response_format", "mp3")
+                put("voice", buildJsonObject { put("name", voice); put("languageCode", if (lang == "fa") "fa-IR" else "en-US") })
+            }
+            val audio = sendBytes(cfg, key, "/audio/speech", body.toString().toRequestBody("application/json".toMediaType()), cfg.timeoutSec)
+            if (audio.size < 256 || audio[0] == '{'.code.toByte()) throw ProviderException(ProviderException.Kind.BAD_ANSWER, body = audio.decodeToString().take(2000))
+            io.github.amirabbasjadidi.dabir.voice.Audio.ensureContainer(audio) to null
+        }
+    }
+
     /** A notebook page photo → its lines (the vision model only reads; the agent plans afterwards). */
     suspend fun readImage(jpeg: ByteArray, lang: String, mime: String = "image/jpeg"): String {
         val (cfg, key) = base()

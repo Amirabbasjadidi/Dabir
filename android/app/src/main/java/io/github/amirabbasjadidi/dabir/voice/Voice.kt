@@ -114,7 +114,13 @@ class Listener {
  * Spoken replies. [say] suspends until the reply has been spoken (or [stop]). Order: the AI voice when [ai] returns
  * audio (Settings → AI voice); else the on-device Piper voice for the language; else the phone's own voice.
  */
-class Speaker(context: Context, private val piper: (String) -> Piper, private val ai: suspend (text: String, lang: String) -> ByteArray?) {
+/**
+ * Speaks replies: the chosen engine's audio ([ai]; null means "use the on-device voice"), and when that fails, once
+ * Piper (then the phone's own voice) so the reply is still heard; [aiError] says why, for a small note on screen.
+ * [onLocal] logs on-device speech (characters, length) for the usage screen.
+ */
+class Speaker(context: Context, private val piper: (String) -> Piper, private val ai: suspend (text: String, lang: String) -> ByteArray?,
+              private val onLocal: (chars: Int, ms: Long) -> Unit = { _, _ -> }) {
     private val appContext = context.applicationContext
     private var ready = false
     private var done: CompletableDeferred<Unit>? = null
@@ -127,7 +133,7 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
         })
     }
 
-    /** Why the AI voice last failed (null when it worked or is off), for the voice screen. */
+    /** Why the chosen engine last failed and Piper spoke instead (null when it worked or is off). */
     var aiError: Exception? = null
         private set
 
@@ -140,7 +146,7 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
             val mp3 = try { ai(text, lang).also { aiError = null } } catch (e: CancellationException) { throw e } catch (e: Exception) { aiError = e; null }
             if (mp3 != null && play(mp3, d)) { d.await(); return true }
             val ms = runCatching { piper(lang).speak(text) }.getOrDefault(0L)
-            if (ms > 0) { withTimeoutOrNull(ms + 300) { d.await() }; return true }
+            if (ms > 0) { onLocal(text.length, ms); withTimeoutOrNull(ms + 300) { d.await() }; return true }
             if (ready) {
                 val locale = Locale.forLanguageTag(lang)
                 if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
@@ -156,7 +162,7 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
         }
     }
 
-    /** Plays an MP3 (a voice sample in Settings) and returns when it is over. */
+    /** Plays audio (a voice sample in Settings) and returns when it is over. */
     suspend fun playOnly(mp3: ByteArray) {
         stop()
         val d = CompletableDeferred<Unit>().also { done = it }
@@ -164,7 +170,7 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
     }
 
     private suspend fun play(mp3: ByteArray, d: CompletableDeferred<Unit>): Boolean = withContext(Dispatchers.IO) {
-        val f = File(appContext.cacheDir, "reply.mp3").apply { writeBytes(mp3) }
+        val f = File(appContext.cacheDir, "reply.audio").apply { writeBytes(mp3) }
         runCatching {
             MediaPlayer().apply {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)

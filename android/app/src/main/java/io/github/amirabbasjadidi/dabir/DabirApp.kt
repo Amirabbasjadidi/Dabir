@@ -27,8 +27,17 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import io.github.amirabbasjadidi.dabir.data.RoomTtsUsage
+import io.github.amirabbasjadidi.dabir.voice.AudioCache
+import io.github.amirabbasjadidi.dabir.voice.EdgeTts
+import io.github.amirabbasjadidi.dabir.voice.Engines
+import io.github.amirabbasjadidi.dabir.voice.HttpTtsConfig
+import io.github.amirabbasjadidi.dabir.voice.IranTts
 import io.github.amirabbasjadidi.dabir.voice.Speaker
-import io.github.amirabbasjadidi.dabir.voice.Voices
+import io.github.amirabbasjadidi.dabir.voice.Tts
+import io.github.amirabbasjadidi.dabir.voice.TtsChoice
+import io.github.amirabbasjadidi.dabir.voice.TtsUsage
+import java.io.File
 import java.time.ZoneId
 import java.util.Locale
 
@@ -44,20 +53,38 @@ class DabirApp : Application() {
     val briefs by lazy { Briefs(this) }
     /** Debug mode's log of AI calls (Settings → Debug mode). */
     val debug by lazy { DebugLog(java.io.File(filesDir, "debug-log.json"), getSharedPreferences("debug", MODE_PRIVATE)).also { d ->
-        d.secrets = { listOfNotNull(secrets.apiKey()) }
+        d.secrets = { secrets.all() }
     } }
     private val voices by lazy { mapOf("fa" to Piper(this, "fa"), "en" to Piper(this, "en")) }
     /** The on-device voice for [lang]. */
     fun piper(lang: String): Piper = voices.getValue(if (lang == "fa") "fa" else "en")
 
-    /** The reply in the chosen AI voice, or null when spoken replies use the device voice. Throws on provider errors. */
-    suspend fun aiSpeech(text: String, lang: String, voiceId: String? = null): ByteArray? {
+    /** Spoken replies already made, on disk (AI settings → Voice → cache). */
+    val audioCache by lazy { AudioCache(File(cacheDir, "tts"), { prefs.state.value.ttsCacheMb * 1_048_576L }) }
+    val tts by lazy {
+        Tts(ai, EdgeTts(), IranTts({ secrets.get(it) }, { HttpTtsConfig.decode(prefs.state.value.httpTts) }), audioCache, RoomTtsUsage(db.tasks()), debug)
+    }
+
+    /** The engine, model and voice chosen for [lang] ([engine] "iran" resolves to the chosen Iranian service). */
+    fun ttsChoice(lang: String, engine: String = prefs.state.value.ttsEngine, voice: String? = null): TtsChoice {
         val p = prefs.state.value
-        if (voiceId == null && (p.voiceEngine != "ai" || !ai.configured)) return null
-        val fallback = Voices.DEFAULT.getValue(if (lang == "fa") "fa" else "en")
-        val v = Voices.find(voiceId ?: p.voices[lang] ?: fallback, p.customVoices) ?: Voices.find(fallback, p.customVoices) ?: return null
-        val c = aiSettings.state.value
-        return ai.speech(text, if (v.eleven) c.elevenModel else c.ttsModel, v.id, v.eleven)
+        val l = if (lang == "fa") "fa" else "en"
+        val e = if (engine == Engines.IRAN) "${Engines.IRAN}.${p.iranService.ifEmpty { IranTts.AVASHO }}" else engine
+        val models = Engines.models(e)
+        val model = p.ttsModels[e]?.takeIf { it in models } ?: models.firstOrNull().orEmpty()
+        val voices = Engines.voices(e, l, p.customVoices, HttpTtsConfig.decode(p.httpTts).voiceList())
+        val v = (voice ?: p.ttsVoices["${e}_$l"])?.takeIf { id -> voices.any { it.id == id } } ?: voices.firstOrNull()?.id.orEmpty()
+        return TtsChoice(e, model, v, l)
+    }
+
+    /**
+     * The reply's audio from the chosen engine, or null for the on-device voice (Piper chosen, or a provider engine
+     * with no AI key yet: a new install speaks offline until a key is set). Throws [ProviderException] on failures.
+     */
+    suspend fun speech(text: String, lang: String, choice: TtsChoice = ttsChoice(lang)): ByteArray? {
+        if (choice.engine == Engines.PIPER) return null
+        if (choice.engine in Engines.PROVIDER && !ai.configured) return null
+        return tts.audio(text, choice)
     }
 
     /** The backup file's text (see [Backup]). */
@@ -76,7 +103,9 @@ class DabirApp : Application() {
         briefs.schedule()
     }
 
-    fun speaker(context: Context) = Speaker(context, ::piper) { t, l -> aiSpeech(t, l) }
+    fun speaker(context: Context) = Speaker(context, ::piper, { t, l -> speech(t, l) }) { chars, ms ->
+        scope.launch { RoomTtsUsage(db.tasks()).record(TtsUsage(Engines.PIPER, "", chars, ms, cached = false, ok = true)) }
+    }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {

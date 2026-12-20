@@ -22,6 +22,7 @@ Android parts are kept.
 | 16 | Voice chat screen (hands-free, asks then acts), AI reply voices (ElevenLabs, OpenAI), custom ElevenLabs voices; v1.4.0 | done (PR #20), v1.4.0 released; the owner tried it on the phone (samples work; Mitra gets 503 from AvalAI) |
 | 17 | Photo chat (typed or by voice, asks then acts), Persian names for Marin/Cedar; v1.5.0 | done (PR #22), v1.5.0 released; photo chat not yet tried with a real key and photo |
 | 18 | Alarm reminders (ringtone, snooze, several per task), multi-select bulk changes, on-time statistics, backup/restore, update-check fix, Mitra removed; v1.6.0 | done (PR #24), v1.6.0 released; checked on the emulator (alarm rang on the lock screen and again in DND after snooze, bulk done, stats, backup and restore), not yet on a real phone |
+| 19 | v1.7.0: no emoji (PR #26), STT model dropdown (PR #27), debug mode (PR #28), TTS engines with fallback, cache, usage and cost (this PR); full-screen chat, About, README to follow | in progress; Edge checked live on the emulator, Gemini/OpenAI/Eleven/Iranian adapters only against mocks (no real keys) |
 
 ## Local environment notes
 

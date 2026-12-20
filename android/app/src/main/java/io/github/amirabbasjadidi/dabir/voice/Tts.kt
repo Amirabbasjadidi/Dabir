@@ -1,0 +1,216 @@
+package io.github.amirabbasjadidi.dabir.voice
+
+import io.github.amirabbasjadidi.dabir.ai.DebugEntry
+import io.github.amirabbasjadidi.dabir.ai.DebugSink
+import io.github.amirabbasjadidi.dabir.ai.Provider
+import io.github.amirabbasjadidi.dabir.ai.ProviderException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+
+/** A voice of one engine; [nameFa] where the name reads differently in Persian. */
+data class TtsVoice(val id: String, val name: String, val nameFa: String? = null) {
+    fun label(lang: String) = if (lang == "fa") nameFa ?: name else name
+}
+
+/**
+ * The text-to-speech engines in AI settings, default first. Network engines return audio bytes (MP3 or WAV) that are
+ * cached and played; [PIPER] is the on-device voice that the speaker plays itself and that every other engine falls
+ * back to. Iranian services are "iran.<service>" (see [IranTts]).
+ */
+object Engines {
+    const val GEMINI = "gemini"
+    const val OPENAI = "openai"
+    const val ELEVEN = "eleven"
+    const val EDGE = "edge"
+    const val IRAN = "iran"
+    const val PIPER = "piper"
+    val ALL = listOf(GEMINI, OPENAI, ELEVEN, EDGE, IRAN, PIPER)
+    /** Engines that go through the AI provider's key (the others need none, or their own). */
+    val PROVIDER = setOf(GEMINI, OPENAI, ELEVEN)
+
+    fun models(engine: String): List<String> = when (engine) {
+        GEMINI -> listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts")
+        OPENAI -> listOf("gpt-audio-mini", "gpt-audio-1.5")
+        ELEVEN -> listOf("eleven_v4", "eleven_v4_turbo", "eleven_v3", "eleven_multilingual_v2", "eleven_flash_v2_5")
+        else -> emptyList()
+    }
+
+    /** Gemini's 30 prebuilt voices; each speaks both languages. */
+    private val GEMINI_VOICES = listOf("Kore", "Zephyr", "Puck", "Charon", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe", "Autonoe",
+        "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam",
+        "Schedar", "Gacrux", "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat").map { TtsVoice(it, it) }
+    private val OPENAI_VOICES = listOf(TtsVoice("marin", "Marin", "مارینا"), TtsVoice("cedar", "Cedar", "سدریک")) +
+        listOf("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse").map { TtsVoice(it, it.replaceFirstChar(Char::uppercase)) }
+    private val EDGE_VOICES = mapOf(
+        "fa" to listOf(TtsVoice("fa-IR-DilaraNeural", "Dilara", "دلارا"), TtsVoice("fa-IR-FaridNeural", "Farid", "فرید")),
+        "en" to listOf("Emma" to "EmmaMultilingual", "Andrew" to "AndrewMultilingual", "Ava" to "AvaMultilingual", "Brian" to "BrianMultilingual",
+            "Aria" to "Aria", "Jenny" to "Jenny", "Guy" to "Guy").map { (n, id) -> TtsVoice("en-US-${id}Neural", n) },
+    )
+    private val PIPER_VOICE = listOf(TtsVoice("default", "Piper", "پایپر"))
+
+    fun voices(engine: String, lang: String, custom: List<Voice> = emptyList(), httpVoices: List<String> = emptyList()): List<TtsVoice> {
+        val l = if (lang == "fa") "fa" else "en"
+        return when {
+            engine == GEMINI -> GEMINI_VOICES
+            engine == OPENAI -> OPENAI_VOICES
+            engine == ELEVEN -> Voices.forLang(l, custom).filter { it.eleven }.map { TtsVoice(it.id, it.name, it.nameFa) }
+            engine == EDGE -> EDGE_VOICES.getValue(l)
+            engine == "$IRAN.${IranTts.CUSTOM}" -> httpVoices.ifEmpty { listOf("") }.map { TtsVoice(it, it.ifEmpty { "—" }) }
+            engine.startsWith("$IRAN.") -> IranTts.service(engine.removePrefix("$IRAN."))?.voices ?: emptyList()
+            else -> PIPER_VOICE
+        }
+    }
+}
+
+/** What to say a reply with. [engine] is resolved ("iran.avasho", not "iran"). */
+data class TtsChoice(val engine: String, val model: String, val voice: String, val lang: String)
+
+/** One spoken reply in the usage log; [chars] and [audioMs] are what was paid for unless [cached]. */
+data class TtsUsage(val engine: String, val model: String, val chars: Int, val audioMs: Long, val cached: Boolean, val ok: Boolean)
+
+fun interface TtsUsageSink {
+    suspend fun record(u: TtsUsage)
+}
+
+/**
+ * Audio for the network engines, through an on-disk cache. Every call is logged to [usage]; failures of the engines
+ * that do not go through [Provider] (which logs its own) also go to [debug]. Throws [ProviderException].
+ */
+class Tts(
+    private val provider: Provider,
+    private val edge: EdgeTts,
+    private val iran: IranTts,
+    private val cache: AudioCache,
+    private val usage: TtsUsageSink,
+    private val debug: DebugSink,
+    private val timeoutMs: Long = 45_000,
+) {
+    suspend fun audio(text: String, c: TtsChoice): ByteArray {
+        val key = AudioCache.key(text, c.engine, c.model, c.voice)
+        cache.get(key)?.let { usage.record(TtsUsage(c.engine, c.model, text.length, Audio.durationMs(it), cached = true, ok = true)); return it }
+        val started = System.currentTimeMillis()
+        try {
+            val bytes = withTimeoutOrNull(timeoutMs) { synthesize(text, c) } ?: throw ProviderException(ProviderException.Kind.TIMEOUT)
+            if (!Audio.playable(bytes)) throw ProviderException(ProviderException.Kind.BAD_ANSWER, body = bytes.decodeToString().take(2000))
+            cache.put(key, bytes)
+            usage.record(TtsUsage(c.engine, c.model, text.length, Audio.durationMs(bytes), cached = false, ok = true))
+            return bytes
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val p = e as? ProviderException ?: ProviderException(ProviderException.Kind.NETWORK, 0, e.javaClass.simpleName, "${e.javaClass.simpleName}: ${e.message}")
+            usage.record(TtsUsage(c.engine, c.model, text.length, 0, cached = false, ok = false))
+            if (c.engine !in Engines.PROVIDER) debug.record(DebugEntry(started, "tts", c.engine, c.model.ifEmpty { c.voice }, endpointOf(c), p.status, false,
+                "${p.kind}: ${p.body}".trimEnd(' ', ':'), System.currentTimeMillis() - started, text.length))
+            throw p
+        }
+    }
+
+    private fun endpointOf(c: TtsChoice) = if (c.engine == Engines.EDGE) EdgeTts.WSS_URL else iran.endpoint(c.engine.substringAfter('.'))
+
+    private suspend fun synthesize(text: String, c: TtsChoice): ByteArray = when {
+        c.engine == Engines.GEMINI -> provider.geminiSpeech(text, c.model, c.voice, c.lang)
+        c.engine == Engines.OPENAI -> provider.speech(text, c.model, c.voice, eleven = false)
+        c.engine == Engines.ELEVEN -> provider.speech(text, c.model, c.voice, eleven = true)
+        c.engine == Engines.EDGE -> try { edge.synthesize(text, c.voice) } catch (e: IOException) {
+            throw ProviderException(ProviderException.Kind.NETWORK, 0, "edge", e.message.orEmpty())
+        }
+        c.engine.startsWith("${Engines.IRAN}.") -> iran.synthesize(c.engine.substringAfter('.'), text, c.voice)
+        else -> throw ProviderException(ProviderException.Kind.NOT_CONFIGURED)
+    }
+}
+
+/**
+ * Spoken replies on disk, least recently used first out once over [maxBytes]. The key is a hash of the normalised
+ * text, engine, model and voice, so a change of any of them makes new audio; nothing is generated ahead of time.
+ */
+class AudioCache(private val dir: File, private val maxBytes: () -> Long, private val now: () -> Long = System::currentTimeMillis) {
+    companion object {
+        fun normalize(text: String) = text.trim().replace(Regex("\\s+"), " ")
+        fun key(text: String, engine: String, model: String, voice: String): String =
+            MessageDigest.getInstance("SHA-256").digest("${normalize(text)}\u0000$engine\u0000$model\u0000$voice".toByteArray())
+                .joinToString("") { "%02x".format(it) }
+    }
+
+    private fun files() = dir.listFiles { f -> f.isFile && f.name.endsWith(".audio") }.orEmpty().toList()
+
+    @Synchronized
+    fun get(key: String): ByteArray? {
+        val f = File(dir, "$key.audio").takeIf { it.isFile } ?: return null
+        f.setLastModified(now()) // the "recently used" of LRU
+        return runCatching { f.readBytes() }.getOrNull()
+    }
+
+    @Synchronized
+    fun put(key: String, bytes: ByteArray) {
+        if (bytes.size > maxBytes()) return
+        dir.mkdirs()
+        val tmp = File(dir, "$key.tmp").apply { writeBytes(bytes) }
+        val f = File(dir, "$key.audio")
+        if (!tmp.renameTo(f)) { tmp.delete(); return }
+        f.setLastModified(now())
+        trim()
+    }
+
+    @Synchronized
+    fun trim() {
+        var total = size()
+        for (f in files().sortedBy { it.lastModified() }) {
+            if (total <= maxBytes()) break
+            total -= f.length(); f.delete()
+        }
+    }
+
+    fun size(): Long = files().sumOf { it.length() }
+
+    @Synchronized
+    fun clear() { files().forEach { it.delete() } }
+}
+
+/** What kind of audio bytes are, and how long they last, without decoding (WAV header; MP3 first-frame bitrate). */
+object Audio {
+    fun isWav(b: ByteArray) = b.size > 44 && String(b, 0, 4, Charsets.US_ASCII) == "RIFF" && String(b, 8, 4, Charsets.US_ASCII) == "WAVE"
+    fun isMp3(b: ByteArray) = b.size > 4 && (String(b, 0, 3, Charsets.ISO_8859_1) == "ID3" || mp3Frame(b) != null)
+    fun isOgg(b: ByteArray) = b.size > 4 && String(b, 0, 4, Charsets.US_ASCII) == "OggS"
+    fun playable(b: ByteArray) = b.size >= 256 && (isWav(b) || isMp3(b) || isOgg(b))
+
+    /** Gemini may send bare 16-bit PCM at 24 kHz; anything that is not a known container is wrapped as WAV. */
+    fun ensureContainer(b: ByteArray, pcmRate: Int = 24_000) = if (isWav(b) || isMp3(b) || isOgg(b) || b.isEmpty() || b[0] == '{'.code.toByte()) b else wav(b, pcmRate)
+
+    private fun le(b: ByteArray, at: Int, n: Int): Long { var v = 0L; for (i in n - 1 downTo 0) v = (v shl 8) or (b[at + i].toLong() and 0xFF); return v }
+
+    private fun id3Size(b: ByteArray): Int = if (b.size > 10 && String(b, 0, 3, Charsets.ISO_8859_1) == "ID3")
+        10 + ((b[6].toInt() and 0x7F) shl 21 or ((b[7].toInt() and 0x7F) shl 14) or ((b[8].toInt() and 0x7F) shl 7) or (b[9].toInt() and 0x7F)) else 0
+
+    /** The first MPEG audio frame's bitrate in bit/s, or null. */
+    private fun mp3Frame(b: ByteArray): Int? {
+        var i = id3Size(b)
+        val end = minOf(b.size - 4, i + 8192)
+        while (i < end) {
+            if ((b[i].toInt() and 0xFF) == 0xFF && (b[i + 1].toInt() and 0xE0) == 0xE0) {
+                val version = (b[i + 1].toInt() shr 3) and 3 // 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5
+                val layer = (b[i + 1].toInt() shr 1) and 3   // 1 = Layer III
+                val index = (b[i + 2].toInt() shr 4) and 0xF
+                if (layer == 1 && version != 1 && index in 1..14) {
+                    val v1 = intArrayOf(32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320)
+                    val v2 = intArrayOf(8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)
+                    return (if (version == 3) v1 else v2)[index - 1] * 1000
+                }
+            }
+            i++
+        }
+        return null
+    }
+
+    fun durationMs(b: ByteArray): Long = when {
+        isWav(b) -> {
+            val byteRate = le(b, 28, 4)
+            // The data chunk usually starts at 36; a size of 0 or -1 (streamed WAV) means "to the end".
+            if (byteRate > 0) (b.size - 44L) * 1000 / byteRate else 0
+        }
+        else -> mp3Frame(b)?.let { (b.size - id3Size(b)).toLong() * 8000 / it } ?: 0
+    }
+}

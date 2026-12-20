@@ -63,6 +63,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     val since = remember { System.currentTimeMillis() - 30L * 86_400_000 }
     val usage by app.db.tasks().observeUsage(since).collectAsState(emptyList())
+    val ttsUsage by app.db.tasks().observeTtsUsage(since).collectAsState(emptyList())
     val urlError = when (UrlRules.baseUrl(c.baseUrl)) {
         is UrlRules.Address.Ok -> null
         UrlRules.Address.HttpsRequired -> stringResource(R.string.ai_insecure_url)
@@ -113,12 +114,13 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                     AiConfig.STT_MODELS[2] -> R.string.stt_note_scribe; else -> R.string.stt_note_custom }))
             }, c.sttModel, { c = c.copy(sttModel = it) })
             field(R.string.ai_vision_model, c.visionModel, { c = c.copy(visionModel = it) })
-            field(R.string.ai_tts_model, c.ttsModel, { c = c.copy(ttsModel = it) })
-            field(R.string.ai_eleven_model, c.elevenModel, { c = c.copy(elevenModel = it) })
             Text(stringResource(R.string.ai_vision_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             field(R.string.ai_timeout_sec, timeout, { timeout = it.filter(Char::isDigit) }, number = true)
             field(R.string.ai_fallback_after, fallbackAfter, { fallbackAfter = it.filter(Char::isDigit) }, number = true)
             Button(onClick = { app.aiSettings.save(draft); c = app.aiSettings.state.value }, enabled = dirty && urlError == null) { Text(stringResource(R.string.save)) }
+
+            SectionTitle(stringResource(R.string.tts_section))
+            VoiceChoice(app)
 
             SectionTitle(stringResource(R.string.ai_checks))
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
@@ -142,6 +144,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                 Text(stringResource(R.string.ai_usage_line, u.model, n(u.calls), n(u.failed), n(u.promptTokens + u.completionTokens)),
                     style = MaterialTheme.typography.bodyMedium)
             }
+            TtsUsageSection(app, ttsUsage)
         }
     }
 }
@@ -163,7 +166,7 @@ fun AssistantSection(onAi: () -> Unit) {
         app.prefs.setProfile(p.userName, it, p.vocabulary)
     }
     SwitchRow(stringResource(R.string.speak_replies), p.speak, { app.prefs.setSpeak(it) }, R.drawable.ic_volume_2)
-    if (p.speak) VoiceChoice(app)
+    if (p.speak) TextButton(onClick = onAi) { Text(stringResource(R.string.tts_open_settings)) }
     var vocab by remember { mutableStateOf(p.vocabulary.joinToString("\n")) }
     OutlinedTextField(vocab, { vocab = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.vocabulary)) }, minLines = 3)
     val words = vocab.lines().map { it.trim() }.filter { it.isNotEmpty() }

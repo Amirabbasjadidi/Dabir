@@ -21,6 +21,13 @@ class RoomConversations(private val dao: TaskDao) : ConversationStore {
 }
 
 /** The local usage log (kept 90 days). */
+class RoomTtsUsage(private val dao: TaskDao) : io.github.amirabbasjadidi.dabir.voice.TtsUsageSink {
+    override suspend fun record(u: io.github.amirabbasjadidi.dabir.voice.TtsUsage) {
+        dao.addTtsUsage(TtsUsageEntity(engine = u.engine, model = u.model, chars = u.chars, audioMs = u.audioMs, cached = u.cached, ok = u.ok))
+        dao.pruneTtsUsage(System.currentTimeMillis() - 90L * 86_400_000)
+    }
+}
+
 class RoomUsage(private val dao: TaskDao) : UsageSink {
     override suspend fun record(u: Usage) {
         dao.addUsage(UsageEntity(kind = u.kind, model = u.model, ok = u.ok, ms = u.ms, promptTokens = u.promptTokens,
