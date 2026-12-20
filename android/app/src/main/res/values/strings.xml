@@ -356,4 +356,7 @@
     <string name="tts_per_1000">هر ۱۰۰۰ نویسه</string>
     <string name="tts_per_min">هر دقیقه</string>
     <string name="tts_cost">هزینهٔ تخمینی: %1$s تومان</string>
+    <string name="chat_full">گفت‌وگو با دبیر</string>
+    <string name="chat_open_full">باز کردن گفت‌وگو در تمام صفحه</string>
+    <string name="chat_hint">هر کاری داری بنویس یا بگو؛ همین‌جا انجام می‌شود و می‌توانی برگردانی. گفت‌وگوی نوار پایین همین است.</string>
 </resources>

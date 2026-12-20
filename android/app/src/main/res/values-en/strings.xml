@@ -356,4 +356,7 @@
     <string name="tts_per_1000">per 1000 chars</string>
     <string name="tts_per_min">per minute</string>
     <string name="tts_cost">Estimated cost: %1$s toman</string>
+    <string name="chat_full">Chat with Dabir</string>
+    <string name="chat_open_full">Open the chat full screen</string>
+    <string name="chat_hint">Type or say what you need; it is done right here, with Undo. This is the same conversation as the bar at the bottom.</string>
 </resources>
