@@ -13,6 +13,8 @@ Dabir is GPL-3.0 (see `LICENSE`). It ships or downloads the following third-part
 | ONNX Runtime (inside the sherpa-onnx AAR) | MIT | https://github.com/microsoft/onnxruntime |
 | Vazirmatn font | SIL Open Font License 1.1 | https://github.com/rastikerdar/vazirmatn |
 | Lucide icons (converted to vector drawables) | ISC | https://lucide.dev |
+| GitHub mark (Primer Octicons `mark-github-24`, as a vector drawable) | MIT | https://github.com/primer/octicons |
+| Edge read-aloud client (`voice/EdgeTts.kt`), ported from edge-tts 7.4.2 | LGPL-3.0 (port distributed under GPL-3.0) | https://github.com/rany2/edge-tts |
 
 ## Downloaded by the app on request (not in the APK)
 
@@ -21,7 +23,8 @@ The Persian voice is a separate download (release `voice-fa-1` of this repositor
 | Component | Licence | Source |
 |---|---|---|
 | Piper voice `fa_IR-ganji_adabi-medium` | See the voice's model card (CC0-1.0 at the time of packaging) | https://huggingface.co/rhasspy/piper-voices |
-| Piper voice `en_US-ljspeech-medium` | LJ Speech dataset, public domain (model card at the time of packaging) | https://huggingface.co/rhasspy/piper-voices |
+| Piper voice `en_GB-cori-high` (from v1.7.0) | LibriVox recordings, public domain (model card at the time of packaging) | https://huggingface.co/rhasspy/piper-voices |
+| Piper voice `en_US-ljspeech-medium` (before v1.7.0) | LJ Speech dataset, public domain (model card at the time of packaging) | https://huggingface.co/rhasspy/piper-voices |
 | espeak-ng data (phonemizer data in the voice zip) | GPL-3.0 | https://github.com/espeak-ng/espeak-ng |
 
 ## Test-only

@@ -69,10 +69,22 @@ bzip2). Unpacking refuses entries that would escape the voice folder.
 
 ## The English voice
 
-`en_US-ljspeech-medium` (LJ Speech dataset, public domain), from sherpa-onnx's `vits-piper-en_US-ljspeech-medium`,
-repacked as zip in the same layout: `dabir-voice-en-ljspeech.zip` on release `voice-en-1`, SHA-256
-`e4668c99ae0211b50219ace04b3748121161d87cd15ac4f9e71da6271fc736f2` (about 67 MB). It was picked for its clear
-licence; the other English Piper voices on sherpa-onnx come from datasets with unclear or non-commercial terms.
+From v1.7.0: `en_GB-cori-high` (24 hours of LibriVox recordings, public domain), from sherpa-onnx's
+`vits-piper-en_GB-cori-high-int8`, repacked as zip in the same layout: `dabir-voice-en-cori.zip` on release
+`voice-en-2`, SHA-256 `8a482e677b8cf045227170a0bf1b8e756e4634156ea81f4b64937c8c3aae1eca` (about 36 MB). It is a
+high-quality voice with a clear licence; `en_US-lessac-high` sounds similar but its dataset is for non-commercial
+research only. A phone that already has the old voice (`voice-en-1`, ljspeech medium) keeps it until the user removes
+it and downloads again.
+
+## Voice engines (v1.7.0)
+
+`voice/Tts.kt` holds the engine catalogue (`Engines`), the cache (`AudioCache`) and `Tts.audio`, which every network
+engine goes through: cache, synthesis with a 45 s limit, a check that the bytes are playable audio, the usage log
+(`tts_usage` table), and the debug log for engines outside the provider. `Speaker.say` plays it and, on any failure,
+reads the reply once with Piper (then the phone's voice). Engines: Gemini (`Provider.geminiSpeech`, `/audio/speech`
+with a voice object; bare PCM is wrapped as WAV), OpenAI audio and ElevenLabs (`Provider.speech`), Edge
+(`voice/EdgeTts.kt`, WebSocket plus the `Sec-MS-GEC` v2 token), Iranian services and Custom (`voice/IranTts.kt`).
+Run the live Edge test with `EDGE_LIVE=true ./gradlew testDebugUnitTest --tests '*EdgeTtsTest*'`.
 Settings shows the voice of the current app language; both can be installed at once (`voice/current` for Persian,
 `voice/en` for English).
 
