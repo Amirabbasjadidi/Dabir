@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import io.github.amirabbasjadidi.dabir.core.CalendarKind
 import io.github.amirabbasjadidi.dabir.core.Dates
 import io.github.amirabbasjadidi.dabir.ui.theme.ThemeMode
+import io.github.amirabbasjadidi.dabir.voice.Engines
 import io.github.amirabbasjadidi.dabir.voice.Voice
 import io.github.amirabbasjadidi.dabir.voice.Voices
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,8 @@ class Prefs(context: Context) {
         val iranService: String, val httpTts: String,
         /** Spoken-reply cache size in MB, and each engine's price as "<toman>|chars" (per 1000 characters) or "<toman>|min". */
         val ttsCacheMb: Int, val ttsPrices: Map<String, String>,
+        /** The audio cache on or off, and the engines it skips (by default the on-device ones, which gain nothing). */
+        val ttsCache: Boolean, val ttsCacheSkip: Set<String>,
         /** The on-device engine a failed reply falls back to first ("piper" or "tinyava"; the other comes next). */
         val ttsFallback: String,
         /** The Persian Piper voice ([io.github.amirabbasjadidi.dabir.voice.Piper.PERSIAN]). */
@@ -36,6 +39,8 @@ class Prefs(context: Context) {
         val alarmSound: String,
     ) {
         val persian get() = lang == "fa"
+        /** Whether [engine]'s audio ("iran.avasho" counts as "iran") goes through the cache. */
+        fun caches(engine: String) = ttsCache && engine.substringBefore('.') !in ttsCacheSkip
     }
 
     init { migrateVoice(sp) }
@@ -88,6 +93,8 @@ class Prefs(context: Context) {
         iranService = sp.getString("tts_iran", "")!!,
         httpTts = sp.getString("tts_http", "")!!,
         ttsCacheMb = sp.getInt("tts_cache_mb", 50),
+        ttsCache = sp.getBoolean("tts_cache", true),
+        ttsCacheSkip = sp.getString("tts_cache_skip", null)?.split(',')?.filter(String::isNotEmpty)?.toSet() ?: Engines.OFFLINE.toSet(),
         ttsFallback = sp.getString("tts_fallback", "piper")!!,
         piperFa = sp.getString("piper_fa", "fa")!!,
         ttsPrices = sp.all.keys.filter { it.startsWith("tts_price_") }.associate { it.removePrefix("tts_price_") to sp.getString(it, "")!! },
@@ -111,6 +118,8 @@ class Prefs(context: Context) {
     fun setIranService(id: String) = update { putString("tts_iran", id) }
     fun setHttpTts(json: String) = update { putString("tts_http", json) }
     fun setTtsCacheMb(mb: Int) = update { putInt("tts_cache_mb", mb.coerceIn(5, 2000)) }
+    fun setTtsCache(on: Boolean) = update { putBoolean("tts_cache", on) }
+    fun setTtsCacheSkip(engines: Set<String>) = update { putString("tts_cache_skip", engines.sorted().joinToString(",")) }
     fun setTtsFallback(engine: String) = update { putString("tts_fallback", engine) }
     fun setPiperFa(key: String) = update { putString("piper_fa", key) }
     fun setTtsPrice(engine: String, value: String) = update { putString("tts_price_$engine", value) }

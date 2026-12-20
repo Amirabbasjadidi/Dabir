@@ -125,6 +125,17 @@ class TtsTest {
         assertTrue(l.limited)
     }
 
+    @Test fun anEngineOutsideTheCacheIsAskedEveryTime() = runBlocking {
+        val usage = mutableListOf<TtsUsage>()
+        val tts = Tts(provider(), EdgeTts(), IranTts({ null }, { HttpTtsConfig() }), AudioCache(dir, { 10_000_000 }), { usage += it }, { },
+            caching = { it != Engines.GEMINI })
+        val c = TtsChoice(Engines.GEMINI, "gemini-3.8-flash-lite-tts", "Kore", "en")
+        tts.audio("Hello there", c); tts.audio("Hello there", c)
+        assertEquals(2, mock.requests.count { it["path"]?.jsonPrimitive?.content == "tts" })
+        assertEquals(listOf(false, false), usage.map { it.cached })
+        assertEquals(0L, AudioCache(dir, { 10_000_000 }).size())
+    }
+
     @Test fun voiceListsPerEngine() {
         assertEquals(listOf("fa-IR-DilaraNeural", "fa-IR-FaridNeural"), Engines.voices(Engines.EDGE, "fa").map { it.id })
         assertTrue(Engines.voices(Engines.EDGE, "en").all { it.id.startsWith("en-US-") })
