@@ -79,6 +79,22 @@ data class UsageEntity(
     val at: Long = System.currentTimeMillis(),
 )
 
+/** One spoken reply (section "Usage and cost" in AI settings); [cached] ones cost nothing. */
+@Entity(tableName = "tts_usage", indices = [Index("at")])
+data class TtsUsageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val engine: String,
+    val model: String,
+    val chars: Int,
+    val audioMs: Long,
+    val cached: Boolean,
+    val ok: Boolean,
+    val at: Long = System.currentTimeMillis(),
+)
+
+/** Per engine: what was paid for (not cached, succeeded), plus cache hits and failures. */
+data class TtsUsageSummary(val engine: String, val calls: Int, val cacheHits: Int, val failed: Int, val chars: Long, val audioMs: Long)
+
 data class UsageSummary(val model: String, val calls: Int, val failed: Int, val promptTokens: Long, val completionTokens: Long)
 
 @Dao
@@ -129,6 +145,17 @@ interface TaskDao {
     @Query("DELETE FROM usage WHERE at < :before")
     suspend fun pruneUsage(before: Long)
 
+    @Insert
+    suspend fun addTtsUsage(u: TtsUsageEntity)
+
+    @Query("SELECT engine, COUNT(*) AS calls, SUM(CASE WHEN cached THEN 1 ELSE 0 END) AS cacheHits, SUM(CASE WHEN ok THEN 0 ELSE 1 END) AS failed, " +
+        "SUM(CASE WHEN ok AND NOT cached THEN chars ELSE 0 END) AS chars, SUM(CASE WHEN ok AND NOT cached THEN audioMs ELSE 0 END) AS audioMs " +
+        "FROM tts_usage WHERE at >= :since GROUP BY engine ORDER BY calls DESC")
+    fun observeTtsUsage(since: Long): Flow<List<TtsUsageSummary>>
+
+    @Query("DELETE FROM tts_usage WHERE at < :before")
+    suspend fun pruneTtsUsage(before: Long)
+
     @Query("DELETE FROM tasks")
     suspend fun clearTasks()
 
@@ -142,14 +169,14 @@ interface TaskDao {
     suspend fun everyCategory(): List<CategoryEntity>
 }
 
-@Database(entities = [TaskEntity::class, CategoryEntity::class, ConversationEntity::class, UsageEntity::class], version = 3, exportSchema = false)
+@Database(entities = [TaskEntity::class, CategoryEntity::class, ConversationEntity::class, UsageEntity::class, TtsUsageEntity::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tasks(): TaskDao
 
     companion object {
         fun build(context: Context, inMemory: Boolean = false): AppDatabase =
             (if (inMemory) Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            else Room.databaseBuilder(context, AppDatabase::class.java, "dabir.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3)).build()
+            else Room.databaseBuilder(context, AppDatabase::class.java, "dabir.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)).build()
 
         /** The scope change: sync outbox and server chat copies go; conversations and the usage log come. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -169,6 +196,15 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE tasks ADD COLUMN alertsBefore TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE tasks ADD COLUMN dueHistory TEXT NOT NULL DEFAULT ''")
                 db.execSQL("UPDATE tasks SET dueHistory = dueDate WHERE dueDate IS NOT NULL")
+            }
+        }
+
+        /** The spoken-reply usage log (v1.7.0). */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS tts_usage (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, engine TEXT NOT NULL, model TEXT NOT NULL, " +
+                    "chars INTEGER NOT NULL, audioMs INTEGER NOT NULL, cached INTEGER NOT NULL, ok INTEGER NOT NULL, at INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_tts_usage_at ON tts_usage (at)")
             }
         }
     }

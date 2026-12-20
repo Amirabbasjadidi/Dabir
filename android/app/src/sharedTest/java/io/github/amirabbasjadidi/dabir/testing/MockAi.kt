@@ -37,6 +37,8 @@ class MockAi : Dispatcher() {
         private val json = Json { ignoreUnknownKeys = true }
         const val NOTEBOOK_DEFAULT = "خرید شیر\nزنگ به کیان فردا ساعت ۱۰"
         const val TRANSCRIPT_MARKER = "DABIR-TRANSCRIPT:"
+        /** MPEG-1 Layer III frames at 128 kbit/s: 4 × 418 bytes ≈ 104 ms. */
+        val SILENT_MP3: ByteArray = ByteArray(418 * 4).also { b -> for (f in 0 until 4) { b[f * 418] = 0xFF.toByte(); b[f * 418 + 1] = 0xFB.toByte(); b[f * 418 + 2] = 0x90.toByte(); b[f * 418 + 3] = 0x64 } }
 
         fun call(name: String, args: JsonObject): JsonObject = buildJsonObject {
             put("role", "assistant"); put("content", JsonNull)
@@ -149,6 +151,11 @@ class MockAi : Dispatcher() {
                     listOf("gpt-6-luna", "gpt-6.1-sol", "gpt-4o-mini-transcribe", "mock-vision").forEach { add(buildJsonObject { put("id", it) }) }
                 })
             }.toString())
+            path.endsWith("/audio/speech") -> { // text to speech: records the request, answers a short silent MP3
+                val body = runCatching { json.parseToJsonElement(request.body?.utf8().orEmpty()) as JsonObject }.getOrNull() ?: JsonObject(emptyMap())
+                requests += JsonObject(body + ("path" to JsonPrimitive("tts")))
+                MockResponse.Builder().code(200).addHeader("Content-Type", "audio/mpeg").body(okio.Buffer().write(SILENT_MP3)).build()
+            }
             path.endsWith("/audio/transcriptions") -> {
                 val body = request.body?.utf8().orEmpty()
                 val prompt = Regex("name=\"prompt\"\r\n\r\n([^\r]*)").find(body)?.groupValues?.get(1).orEmpty()

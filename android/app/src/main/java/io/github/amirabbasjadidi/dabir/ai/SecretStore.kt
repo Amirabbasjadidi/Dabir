@@ -37,20 +37,31 @@ class SecretStore(context: Context) {
     /** Whether a key is saved (the UI enables AI features with it). */
     val keySet: StateFlow<Boolean> = _keySet
 
-    fun setApiKey(value: String) {
+    fun setApiKey(value: String) { set("api_key", value); _keySet.value = true }
+
+    /** Null when none is saved, or when it cannot be decrypted (Keystore key gone, e.g. after a device restore). */
+    fun apiKey(): String? = get("api_key")
+
+    fun clear() { remove("api_key"); _keySet.value = false }
+
+    private val _changed = MutableStateFlow(0)
+    /** Bumps whenever a secret other than the AI key changes, so the UI can re-read [has]. */
+    val changed: StateFlow<Int> = _changed
+
+    /** A text-to-speech service's own key ([name] like "tts_avasho"), encrypted the same way. */
+    fun set(name: String, value: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val ct = cipher.doFinal(value.trim().toByteArray())
         prefs.edit(commit = true) {
-            putString("api_key", Base64.encodeToString(ct, Base64.NO_WRAP))
-            putString("api_key_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            putString(name, Base64.encodeToString(ct, Base64.NO_WRAP))
+            putString(name + "_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
         }
-        _keySet.value = true
+        _changed.value++
     }
 
-    /** Null when none is saved, or when it cannot be decrypted (Keystore key gone, e.g. after a device restore). */
-    fun apiKey(): String? {
-        val ct = prefs.getString("api_key", null) ?: return null
-        val iv = prefs.getString("api_key_iv", null) ?: return null
+    fun get(name: String): String? {
+        val ct = prefs.getString(name, null) ?: return null
+        val iv = prefs.getString(name + "_iv", null) ?: return null
         return runCatching {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
                 .apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP))) }
@@ -58,8 +69,10 @@ class SecretStore(context: Context) {
         }.getOrNull()
     }
 
-    fun clear() {
-        prefs.edit(commit = true) { remove("api_key"); remove("api_key_iv") }
-        _keySet.value = false
-    }
+    fun has(name: String) = prefs.contains(name)
+
+    fun remove(name: String) { prefs.edit(commit = true) { remove(name); remove(name + "_iv") }; _changed.value++ }
+
+    /** Every saved secret's value, so the debug log can make sure none of them is ever written down. */
+    fun all(): List<String> = prefs.all.keys.filter { !it.endsWith("_iv") }.mapNotNull { get(it) }
 }

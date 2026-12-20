@@ -33,8 +33,8 @@ class Piper(private val context: Context, val lang: String) {
         val SOURCES = mapOf(
             "fa" to ("https://github.com/Amirabbasjadidi/Dabir/releases/download/voice-fa-1/dabir-voice-fa-ganji_adabi.zip" to
                 "d7f5290c266610d23d257ad2b4292b5b3f4b277734e4b4a89e78ca888e099a56"),
-            "en" to ("https://github.com/Amirabbasjadidi/Dabir/releases/download/voice-en-1/dabir-voice-en-ljspeech.zip" to
-                "e4668c99ae0211b50219ace04b3748121161d87cd15ac4f9e71da6271fc736f2"),
+            "en" to ("https://github.com/Amirabbasjadidi/Dabir/releases/download/voice-en-2/dabir-voice-en-cori.zip" to
+                "8a482e677b8cf045227170a0bf1b8e756e4634156ea81f4b64937c8c3aae1eca"),
         )
     }
 

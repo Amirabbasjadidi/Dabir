@@ -20,13 +20,44 @@ class Prefs(context: Context) {
         val userName: String, val tone: String, val morning: String, val evening: String, val briefs: Boolean,
         val vocabulary: List<String>, val speak: Boolean, val weekStart: DayOfWeek,
         val updateNotices: Boolean,
-        /** Spoken replies: "device" (Piper or the phone's voice, free) or "ai" (an AI voice through the provider, paid). */
-        val voiceEngine: String, val voices: Map<String, String>, val customVoices: List<Voice>,
+        /** Spoken replies: the engine id ([io.github.amirabbasjadidi.dabir.voice.Engine]), its model, and a voice per engine and language. */
+        val ttsEngine: String, val ttsModels: Map<String, String>, val ttsVoices: Map<String, String>,
+        /** ElevenLabs voices the user added by link. */
+        val customVoices: List<Voice>,
+        /** The Iranian TTS service ("custom" for the configurable HTTP adapter) and that adapter's settings (JSON). */
+        val iranService: String, val httpTts: String,
+        /** Spoken-reply cache size in MB, and each engine's price as "<toman>|chars" (per 1000 characters) or "<toman>|min". */
+        val ttsCacheMb: Int, val ttsPrices: Map<String, String>,
         /** The alarm sound (a ringtone URI); empty = the phone's default alarm. */
         val alarmSound: String,
     ) {
         val persian get() = lang == "fa"
-        val voice get() = voices[lang] ?: Voices.DEFAULT.getValue(if (persian) "fa" else "en")
+    }
+
+    init { migrateVoice(sp) }
+
+    /**
+     * v1.7.0 replaced "device or AI voice" with engines. A fresh install starts on Gemini (cheap, Persian and English;
+     * it falls back to Piper without a key). An existing user keeps what they had: the free on-device voice stays
+     * Piper, an AI voice becomes the ElevenLabs or OpenAI engine with the same voices.
+     */
+    companion object {
+    fun migrateVoice(sp: android.content.SharedPreferences) {
+        if (sp.contains("tts_engine")) return
+        val fresh = sp.all.isEmpty()
+        val old = listOf("fa", "en").mapNotNull { l -> sp.getString("voice_$l", null)?.let { l to it } }
+        val openAi = setOf("marin", "cedar")
+        val lang = sp.getString("lang", "fa")!!
+        val engine = when {
+            sp.getString("voiceEngine", null) == "ai" -> if ((old.toMap()[lang] ?: "") in openAi) "openai" else "eleven"
+            fresh -> "gemini"
+            else -> "piper"
+        }
+        sp.edit(commit = true) {
+            putString("tts_engine", engine)
+            old.forEach { (l, id) -> putString("tts_voice_${if (id in openAi) "openai" else "eleven"}_$l", id) }
+        }
+    }
     }
 
     private val _state = MutableStateFlow(read())
@@ -46,9 +77,14 @@ class Prefs(context: Context) {
         weekStart = sp.getString("weekStart", null)?.let(DayOfWeek::valueOf)
             ?: Dates.weekStart(CalendarKind.valueOf(sp.getString("calendar", CalendarKind.JALALI.name)!!)),
         updateNotices = sp.getBoolean("updateNotices", true),
-        voiceEngine = sp.getString("voiceEngine", "device")!!,
-        voices = listOf("fa", "en").mapNotNull { l -> sp.getString("voice_$l", null)?.let { l to it } }.toMap(),
+        ttsEngine = sp.getString("tts_engine", "gemini")!!,
+        ttsModels = sp.all.keys.filter { it.startsWith("tts_model_") }.associate { it.removePrefix("tts_model_") to sp.getString(it, "")!! },
+        ttsVoices = sp.all.keys.filter { it.startsWith("tts_voice_") }.associate { it.removePrefix("tts_voice_") to sp.getString(it, "")!! },
         customVoices = Voices.decode(sp.getString("customVoices", "")!!),
+        iranService = sp.getString("tts_iran", "")!!,
+        httpTts = sp.getString("tts_http", "")!!,
+        ttsCacheMb = sp.getInt("tts_cache_mb", 50),
+        ttsPrices = sp.all.keys.filter { it.startsWith("tts_price_") }.associate { it.removePrefix("tts_price_") to sp.getString(it, "")!! },
         alarmSound = sp.getString("alarmSound", "")!!,
     )
 
@@ -63,8 +99,13 @@ class Prefs(context: Context) {
     }
     fun setSpeak(on: Boolean) = update { putBoolean("speak", on) }
     fun setUpdateNotices(on: Boolean) = update { putBoolean("updateNotices", on) }
-    fun setVoiceEngine(e: String) = update { putString("voiceEngine", e) }
-    fun setVoice(lang: String, id: String) = update { putString("voice_$lang", id) }
+    fun setTtsEngine(e: String) = update { putString("tts_engine", e) }
+    fun setTtsModel(engine: String, model: String) = update { putString("tts_model_$engine", model) }
+    fun setTtsVoice(engine: String, lang: String, id: String) = update { putString("tts_voice_${engine}_$lang", id) }
+    fun setIranService(id: String) = update { putString("tts_iran", id) }
+    fun setHttpTts(json: String) = update { putString("tts_http", json) }
+    fun setTtsCacheMb(mb: Int) = update { putInt("tts_cache_mb", mb.coerceIn(5, 2000)) }
+    fun setTtsPrice(engine: String, value: String) = update { putString("tts_price_$engine", value) }
     fun setCustomVoices(v: List<Voice>) = update { putString("customVoices", Voices.encode(v)) }
     fun setAlarmSound(uri: String) = update { putString("alarmSound", uri) }
     fun setTheme(t: ThemeMode) = update { putString("theme", t.name) }

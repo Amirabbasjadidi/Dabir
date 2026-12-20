@@ -157,7 +157,7 @@ fun VoiceMode(app: DabirApp, image: ByteArray? = null, conversation: String? = n
             speaker.say(reply, p.lang)
             // After an error, wait before listening again so a broken key or a 429 never becomes a fast request loop.
             failed?.let { delay(if (it.limited) LIMITED_PAUSE_MS else ERROR_PAUSE_MS); failed = null }
-            if (p.voiceEngine == "ai" && speaker.aiError != null) note = context.getString(R.string.vm_ai_voice_failed)
+            if (speaker.aiError != null) note = context.getString(R.string.vm_ai_voice_failed)
         }
     }
 
@@ -260,73 +260,6 @@ private fun Orb(phase: Phase, level: Float, onTap: () -> Unit) {
         drawCircle(Brush.radialGradient(listOf(c.tertiary, c.primary, c.primary.copy(alpha = 0.85f)), center + shift - Offset(r * 0.2f, r * 0.2f), r * 1.4f), r)
         drawCircle(Brush.radialGradient(listOf(c.onPrimary.copy(alpha = 0.35f), c.onPrimary.copy(alpha = 0f)), center - shift * 0.6f, r * 0.7f), r)
     }
-}
-
-/** Reply voice settings: the free device voice (Piper / phone) or an AI voice; AI voices can be tried and added. */
-@Composable
-fun VoiceChoice(app: DabirApp) {
-    val context = LocalContext.current
-    val p by app.prefs.state.collectAsState()
-    val scope = rememberCoroutineScope()
-    val speaker = remember { app.speaker(context) }
-    DisposableEffect(Unit) { onDispose { speaker.release() } }
-    var trying by remember { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var adding by remember { mutableStateOf(false) }
-    Chips(listOf("device" to stringResource(R.string.voice_engine_device), "ai" to stringResource(R.string.voice_engine_ai)), p.voiceEngine) {
-        app.prefs.setVoiceEngine(it)
-    }
-    if (p.voiceEngine != "ai") { VoiceSection(app); return }
-    Text(stringResource(R.string.voice_ai_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (!app.ai.configured) Text(stringResource(R.string.ai_not_configured), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-    val lang = if (p.persian) "fa" else "en"
-    Voices.forLang(lang, p.customVoices).forEach { v ->
-        Row(Modifier.fillMaxWidth().heightIn(min = Dimens.tap).selectable(v.id == p.voice, role = Role.RadioButton) { app.prefs.setVoice(lang, v.id) },
-            verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(v.id == p.voice, null)
-            Text(v.label(lang), Modifier.weight(1f).padding(start = Dimens.space2), style = MaterialTheme.typography.bodyLarge)
-            IconButton(onClick = {
-                trying = v.id; message = null
-                scope.launch {
-                    try {
-                        speaker.stop()
-                        val mp3 = app.aiSpeech(context.getString(R.string.voice_sample), lang, v.id)
-                        if (mp3 != null) speaker.playOnly(mp3)
-                    } catch (e: ProviderException) { message = context.aiError(e) }
-                    trying = null
-                }
-            }, enabled = trying == null && app.ai.configured, modifier = Modifier.size(Dimens.tap)) {
-                Ic(R.drawable.ic_play, stringResource(R.string.voice_try, v.label(lang)))
-            }
-            if (v.custom) IconAction(R.drawable.ic_trash_2, stringResource(R.string.voice_delete, v.label(lang)), {
-                app.prefs.setCustomVoices(p.customVoices - v)
-            })
-        }
-    }
-    message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-    TextButton(onClick = { adding = true }) { Text(stringResource(R.string.voice_add)) }
-    if (adding) AddVoiceDialog(onAdd = { v -> app.prefs.setCustomVoices(p.customVoices.filter { it.id != v.id } + v.copy(lang = lang)); app.prefs.setVoice(lang, v.id) },
-        onDismiss = { adding = false })
-}
-
-@Composable
-private fun AddVoiceDialog(onAdd: (Voice) -> Unit, onDismiss: () -> Unit) {
-    var link by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
-    val id = Voices.elevenId(link)
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.voice_add)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                Text(stringResource(R.string.voice_add_hint), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.voice_add_link)) }, singleLine = true,
-                    isError = link.isNotBlank() && id == null,
-                    supportingText = { if (link.isNotBlank() && id == null) Text(stringResource(R.string.voice_bad_link)) })
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.voice_name)) }, singleLine = true)
-            }
-        },
-        confirmButton = { TextButton(onClick = { onAdd(Voice(id!!, name.trim(), "", custom = true)); onDismiss() }, enabled = id != null && name.isNotBlank()) {
-            Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } })
 }
 
 private const val ERROR_PAUSE_MS = 3_000L
