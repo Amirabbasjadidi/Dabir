@@ -9,6 +9,7 @@ import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import io.github.amirabbasjadidi.dabir.core.Diacritics
 import io.github.amirabbasjadidi.dabir.core.Emoji
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -146,14 +147,15 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
             if (mp3 != null && play(mp3, d)) { d.await(); return true }
             val tinyFirst = offlineFirst()
             if (tinyFirst && playOffline(text, lang, d)) return true
-            val ms = try { piper(lang).speak(text) } catch (e: CancellationException) { throw e } catch (_: Exception) { 0L }
-            if (ms > 0) { onLocal(text.length, ms); withTimeoutOrNull(ms + 300) { d.await() }; return true }
+            val plain = Diacritics.strip(text) // tiny-ava's marks are for tiny-ava only
+            val ms = try { piper(lang).speak(plain) } catch (e: CancellationException) { throw e } catch (_: Exception) { 0L }
+            if (ms > 0) { onLocal(plain.length, ms); withTimeoutOrNull(ms + 300) { d.await() }; return true }
             if (!tinyFirst && playOffline(text, lang, d)) return true
             if (ready) {
                 val locale = Locale.forLanguageTag(lang)
                 if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
                     tts.language = locale
-                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "reply")
+                    tts.speak(plain, TextToSpeech.QUEUE_FLUSH, null, "reply")
                     withTimeoutOrNull(60_000) { d.await() }
                     return true
                 }

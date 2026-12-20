@@ -90,6 +90,15 @@ Rules:
         "en" to "This is the photo the user shared; the conversation is about it (a notebook page, a list, a receipt or anything " +
             "else). Read its text exactly and add nothing of your own.",
     )
+    /**
+     * Only while tiny-ava reads the replies: it pronounces Persian better with short-vowel marks. The marks are taken
+     * out of what is shown and stored as tasks ([io.github.amirabbasjadidi.dabir.core.Diacritics]); no extra API call.
+     */
+    val DIACRITICS_NOTE = mapOf(
+        "fa" to "اعراب برای خواندن: جواب‌هایت با صدای «تاینی‌آوا» خوانده می‌شود. در متن جواب فارسی، روی کلمه‌هایی که ممکن است اشتباه خوانده شوند اعراب (فتحه، کسره، ضمه، تشدید) بگذار: کلمه‌های چندخوانشی (مثل گُل و گِل، کُشتی و کِشتی، مُرد و مَرد)، کسرهٔ اضافه (مثل «جلسهٔ کاریِ فردا»، «کتابِ من») و نام‌ها. همهٔ کلمه‌ها را اعراب نگذار، فقط جاهایی که لازم است. در ورودی ابزارها (عنوان کار، یادداشت و…) هرگز اعراب نگذار.",
+        "en" to "Diacritics for speech: your replies are read aloud by the tiny-ava voice. When you reply in Persian, put short-vowel marks (fatha, kasra, damma, shadda) on words that could be misread: words with several readings (گُل / گِل, کُشتی / کِشتی), the ezafe kasra (کتابِ من) and names. Do not mark every word, only where it helps. Never put them in tool arguments (task titles, notes and so on).",
+    )
+
     val THINK_NOTE = mapOf(
         "fa" to "حالت «با من فکر کن»: هم‌فکری کن، اولویت‌بندی پیشنهاد بده، و فقط اگر کاربر صریحاً خواست چیزی را تغییر بده. پاسخ می‌تواند کمی بلندتر باشد.",
         "en" to "\"Think with me\" mode: help the user think, suggest priorities, and change things only if explicitly asked. Replies may be a little longer.",
@@ -119,7 +128,9 @@ Rules:
         return lines.joinToString("\n") + "\nJalali month starts: " + starts.joinToString("; ")
     }
 
-    data class Profile(val name: String, val lang: String, val tone: String, val vocabulary: List<String>, val zone: String)
+    /** [diacritics]: tiny-ava reads the replies, so Persian replies get short-vowel marks where needed ([DIACRITICS_NOTE]). */
+    data class Profile(val name: String, val lang: String, val tone: String, val vocabulary: List<String>, val zone: String,
+                       val diacritics: Boolean = false)
 
     fun system(p: Profile, now: LocalDateTime, categories: List<String>, mode: String): String {
         val lang = if (p.lang == "fa") "fa" else "en"
@@ -134,6 +145,6 @@ Rules:
             .replace("{categories}", categories.joinToString(sep).ifEmpty { "-" })
             .replace("{vocab}", p.vocabulary.joinToString("، ").ifEmpty { "-" })
             .replace("{tone}", (TONES[p.tone] ?: TONES.getValue("friendly")).getValue(lang))
-            .replace("{mode_note}", note)
+            .replace("{mode_note}", note) + if (p.diacritics) "\n\n" + DIACRITICS_NOTE.getValue(lang) else ""
     }
 }

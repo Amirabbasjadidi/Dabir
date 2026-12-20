@@ -40,6 +40,11 @@ class TtsTest {
         assertNotEquals(AudioCache.key("hi", "gemini", "a", "Kore"), AudioCache.key("hi", "gemini", "b", "Kore"))
     }
 
+    /** The key is made from the text that goes to the engine: tiny-ava's short-vowel marks make other audio. */
+    @Test fun cacheKeyKeepsDiacritics() {
+        assertNotEquals(AudioCache.key("گُل", "tinyava", "", "parisa"), AudioCache.key("گل", "tinyava", "", "parisa"))
+    }
+
     @Test fun cacheDropsTheLeastRecentlyUsedOverTheCap() {
         val c = AudioCache(dir, { 2500 }) { clock }
         c.put("a", ByteArray(1000)); clock += 10
