@@ -34,6 +34,8 @@ AvalAI), with your own key. Without a key, the task list, reminders and reports 
 - **Talk to it.** Tap the mic for a full-screen voice chat: just speak, Dabir answers aloud and keeps listening.
   It asks before changing anything ("Shall I add these three for tomorrow?"), and you answer "yes" or correct it.
   Or type a command. Every change can be undone in one tap.
+- **Full-screen chat.** The expand button in the command bar opens the same conversation full screen, with its
+  history, Undo on every change and the mic for voice; close it and the command bar carries on where you left off.
 - **Plan first when it matters.** Changes to several tasks are shown as a plan you can tick and confirm.
 - **Reminders that ring on time**, as a notification or as a real alarm with your ringtone and snooze (it rings through Do Not Disturb), several per task (say an hour before and 15 minutes before), including repeating tasks and persistent reminders that keep nagging until done.
 - **Select several tasks** (long press) to finish, move, recategorize or delete them together.
@@ -42,12 +44,79 @@ AvalAI), with your own key. Without a key, the task list, reminders and reports 
 - **Think with me**: a separate chat for planning out loud, with a stronger model.
 - **Photo chat**: send a photo (a handwritten list, a receipt, anything), say what you want, by typing or by
   voice, and keep talking about it; Dabir asks before adding the tasks.
-- **A natural AI voice, or a free offline one**: replies can use an AI voice (ElevenLabs voices such as Aylin and Peyman for Persian, or OpenAI's marin and cedar; you can add any ElevenLabs voice by its link), paid per reply through your AI service. Or use the free offline Piper voice for the app's language (optional 67 MB download).
+- **Your choice of voice engine** for spoken replies: Gemini (default), OpenAI audio, ElevenLabs, Microsoft Edge (free),
+  Iranian services, any HTTP service of your own, or the free offline Piper voice. If an engine fails, the reply
+  is read with Piper instead. See [Voice engines](#voice-engines).
 - **Persian or English interface, Jalali or Gregorian calendar**, your choice of first weekday, and your own categories; light and dark themes.
 - **Backup and restore** to a file, to move everything to a new phone (the AI key is not in the file).
 - **New-version notice**: when a new release is out, a notification links to its GitHub page (Dabir never installs anything by itself; you can turn this off).
 - **Private by design**: tasks stay on the phone; the API key is encrypted with the Android Keystore and left out
   of backups. Each AI call is logged locally so you can see your usage.
+- **About and support** at the bottom of Settings: the project on GitHub, the support site and the app version.
+
+## Voice engines
+
+Choose in **Settings → AI settings → Voice of replies**. Each engine has its own voices and a **Test voice** button.
+
+| Engine | Good | Not so good |
+|---|---|---|
+| **Gemini** via AvalAI (default; `gemini-3.8-flash-lite-tts` or `gemini-3.8-flash-tts`) | Cheap; Persian and English; 30 voices | Needs your AI key; low request limits on new accounts |
+| **OpenAI audio** via AvalAI (`gpt-audio-mini` or `gpt-audio-1.5`) | Natural; marin and cedar read Persian well | Costs more than Gemini; `gpt-audio-1.5` needs a higher account tier |
+| **ElevenLabs** via AvalAI | Highest quality; add any voice by its link | Very expensive |
+| **Edge** (Microsoft read-aloud) | Free, no key; Persian Dilara and Farid, several English voices | Unofficial: may stop working at any time |
+| **Iranian services** | Persian voices from Iranian companies, rial pricing | Each needs its own account and API key |
+| **Piper** (offline) | Free, works without internet, private | The Persian voice sounds weak; 67 MB (Persian) or 36 MB (English) download |
+
+When the chosen engine fails (an error, out of credit, a timeout), that reply is read once with Piper (or the
+phone's own voice if Piper isn't downloaded), with a small note. Emoji are never read aloud.
+
+**On-device Pocket-TTS for Persian is not included yet.** The only available model needs a separate runtime, about
+150 MB, and is licensed for non-commercial use only.
+
+### Iranian services
+
+Iranian TTS integrations verified against official docs as of 2026-12-20. Each needs its own API key, entered under
+the service and kept encrypted on the phone:
+
+- **Avasho** (Part AI, on Vira / iSahab), 14 voices: [docs](https://api.ivira.ai/partai/avasho)
+- **Ariana** (Asr Gooyesh Pardaz), 3 voices: [docs](https://farsireader.com/connection/)
+- **Talkbot**, 4 voices: [docs](https://talkbot.ir/TTS-v2-api)
+
+Other services were left out because they had no public API docs, needed a sales meeting, offered only
+speech-to-text, or had contradictory docs.
+
+**Custom** works with any HTTP text-to-speech service. Set:
+- the URL and method;
+- the key's header name and format (for example `Authorization` and `Bearer {key}`);
+- a JSON body template with `{text}` and `{voice}`;
+- what the answer is: raw audio, base64 in a JSON field, or a link in a JSON field (give the field path, such as `data.audio`).
+
+### Audio cache, usage and cost
+
+- Spoken replies are kept in a cache on the phone (50 MB by default, adjustable, with a **Clear cache** button).
+  The same text in the same voice plays from the cache at no cost.
+- AI settings shows, per engine, the characters and minutes spoken in the last 30 days and how many came from the cache.
+- Enter each engine's price in toman (per 1000 characters or per minute) to see an estimated cost.
+
+## Speech to text
+
+Choose the model in AI settings:
+- **gpt-transcribe** (default): accurate for Persian and English.
+- **groq.whisper-large-v3-turbo**: fast and cheap.
+- **scribe_v3** (ElevenLabs): accurate, costs more.
+
+## Debug mode
+
+**Settings → Troubleshooting → Debug mode** turns itself off after 24 hours. While it is on:
+- AI calls that fail (or all calls, if you choose) are kept: the time, the kind, the model, the endpoint, the HTTP
+  status, the service's full error text, how long it took, and the number of characters.
+- The service's error text also appears next to error messages.
+
+API keys, auth headers and audio are never recorded, and the log keeps the last 500 entries. The **Debug log**
+screen filters entries, copies them, or saves and shares them as `.txt` or `.json`.
+
+Separately, a 429 answer always shows "Out of credit or request limit reached". After any error, voice mode waits
+before listening again.
 
 ## Install
 
@@ -55,7 +124,7 @@ AvalAI), with your own key. Without a key, the task list, reminders and reports 
    and open it on your phone (allow installing from your browser or file manager when asked).
 2. Open **Settings → AI settings**, enter the base URL (default `https://api.avalai.ir/v1`), your API key and the
    model names, then tap **Test connection**.
-3. Optional: in **Settings**, download the voice for your language.
+3. Optional: in **AI settings → Voice of replies**, choose a voice engine and download the offline voice for your language.
 4. Follow the **Battery guide** once so your phone does not delay reminders.
 
 Each release lists the APK's SHA-256 and the signing certificate fingerprint:

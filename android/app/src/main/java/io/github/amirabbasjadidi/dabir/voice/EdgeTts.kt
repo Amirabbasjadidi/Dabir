@@ -20,8 +20,8 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * Microsoft Edge's "read aloud" voices over its WebSocket, straight from the phone (no key, no server). This is the
- * protocol of the open-source edge-tts package (github.com/rany2/edge-tts 7.4.2, MIT-compatible LGPL client; the
- * service itself is unofficial and may stop working at any time). MP3, 24 kHz mono.
+ * protocol of the open-source edge-tts package (github.com/rany2/edge-tts 7.4.2, LGPL-3.0; this port is GPL-3.0 with
+ * the rest of Dabir). The service itself is unofficial and may stop working at any time. MP3, 24 kHz mono.
  */
 class EdgeTts(private val http: OkHttpClient = OkHttpClient(), private val url: String = WSS_URL) {
     companion object {
