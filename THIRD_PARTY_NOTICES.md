@@ -23,6 +23,7 @@ The Persian voice is a separate download (release `voice-fa-1` of this repositor
 
 | Component | Licence | Source |
 |---|---|---|
+| Piper voice `fa_IR-amir-medium` from pertts (datacula), a second Persian Piper voice; fine-tuned from the Piper lessac checkpoint on a CC0 dataset; packaged for sherpa-onnx as `vits-piper-fa_IR-amir-medium` | MIT (model); dataset CC0-1.0 | https://huggingface.co/datacula/pertts |
 | Piper voice `fa_IR-ganji_adabi-medium` | See the voice's model card (CC0-1.0 at the time of packaging) | https://huggingface.co/rhasspy/piper-voices |
 | tiny-ava v2 model (`tiny-ava-v2.onnx`; voices Parisa, Mana, Maya). Powered by tiny-ava (Mehdi Allahyari / OncillaAI) | CC BY 4.0 | https://huggingface.co/mehdi-hf/tiny-ava |
 | persian-g2p-tiny (tiny-ava's Persian phonemiser, ONNX) | MIT | https://huggingface.co/mehdi-hf/persian-g2p-tiny |

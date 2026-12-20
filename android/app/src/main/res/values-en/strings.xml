@@ -322,6 +322,7 @@
     <string name="tts_needs_ai">This engine uses your AI key; until one is saved, the offline voice reads replies.</string>
     <string name="tts_model">Model</string>
     <string name="tts_voice">Voice</string>
+    <string name="tts_testing">Making a sample…</string>
     <string name="tts_test">Test voice</string>
     <string name="tts_service">Service</string>
     <string name="tts_custom">Custom</string>
@@ -352,6 +353,11 @@
     <string name="tinyava_download">Download tiny-ava (about 40 MB)</string>
     <string name="tinyava_credit">tiny-ava: model by Mehdi Allahyari (OncillaAI), licensed CC BY 4.0</string>
     <string name="tinyava_model">tiny-ava model page</string>
+    <string name="piper_fa_voice">Persian Piper voice</string>
+    <string name="piper_ganji">Ganji (default)</string>
+    <string name="piper_ganji_note">The voice Dabir has used so far</string>
+    <string name="piper_amir">Amir (pertts)</string>
+    <string name="piper_amir_note">From datacula/pertts, MIT licence; a separate download (about 67 MB)</string>
     <string name="tts_offline">Offline voice (the fallback for every engine)</string>
     <string name="tts_cache">Audio cache</string>
     <string name="tts_cache_used">%1$s of %2$s MB used.</string>

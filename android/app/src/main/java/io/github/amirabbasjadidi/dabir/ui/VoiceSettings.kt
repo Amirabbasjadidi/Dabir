@@ -45,6 +45,7 @@ import io.github.amirabbasjadidi.dabir.ui.theme.Dimens
 import io.github.amirabbasjadidi.dabir.voice.Engines
 import io.github.amirabbasjadidi.dabir.voice.HttpTtsConfig
 import io.github.amirabbasjadidi.dabir.voice.IranTts
+import io.github.amirabbasjadidi.dabir.voice.Piper
 import io.github.amirabbasjadidi.dabir.voice.Voice
 import io.github.amirabbasjadidi.dabir.voice.Voices
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +59,9 @@ private val ENGINE_TEXT = mapOf(
     Engines.IRAN to (R.string.tts_iran to R.string.tts_iran_note), Engines.TINYAVA to (R.string.tts_tinyava to R.string.tts_tinyava_note),
     Engines.PIPER to (R.string.tts_piper to R.string.tts_piper_note),
 )
+
+/** The Persian Piper voices' names and notes (AI settings → offline voice). */
+private val PIPER_FA = mapOf("fa" to (R.string.piper_ganji to R.string.piper_ganji_note), "fa-amir" to (R.string.piper_amir to R.string.piper_amir_note))
 
 /** Where tiny-ava's model is published; its licence (CC BY 4.0) asks for the author's name and this link. */
 const val TINYAVA_MODEL_URL = "https://huggingface.co/mehdi-hf/tiny-ava"
@@ -148,10 +152,17 @@ fun VoiceChoice(app: DabirApp) {
         val (name, note) = ENGINE_TEXT.getValue(e)
         Option(e, stringResource(name), stringResource(note))
     }, p.ttsFallback, { app.prefs.setTtsFallback(it) })
+    val sample = stringResource(R.string.voice_sample)
     Text(stringResource(R.string.tts_piper), style = MaterialTheme.typography.titleSmall)
-    VoiceSection(app)
+    if (p.persian) Picker(stringResource(R.string.piper_fa_voice), Piper.PERSIAN.map { k ->
+        val (name, note) = PIPER_FA.getValue(k)
+        Option(k, stringResource(name), stringResource(note))
+    }, app.piper("fa").key, { speaker.stop(); app.prefs.setPiperFa(it) })
+    VoiceSection(app, test = { speaker.stop(); app.piper(lang).speak(sample) })
     Text(stringResource(R.string.tts_tinyava), style = MaterialTheme.typography.titleSmall)
-    VoiceSection(app, app.tinyAva, R.string.tinyava_ready, R.string.tinyava_missing, R.string.tinyava_download)
+    VoiceSection(app, app.tinyAva, R.string.tinyava_ready, R.string.tinyava_missing, R.string.tinyava_download, test = {
+        speaker.playOnly(app.tinyAva.wav(sample, app.ttsChoice(lang, Engines.TINYAVA).voice, lang))
+    })
     TinyAvaCredit()
     AudioCacheSettings(app, p.ttsCacheMb, p.persian, testing)
 

@@ -30,6 +30,8 @@ class Prefs(context: Context) {
         val ttsCacheMb: Int, val ttsPrices: Map<String, String>,
         /** The on-device engine a failed reply falls back to first ("piper" or "tinyava"; the other comes next). */
         val ttsFallback: String,
+        /** The Persian Piper voice ([io.github.amirabbasjadidi.dabir.voice.Piper.PERSIAN]). */
+        val piperFa: String,
         /** The alarm sound (a ringtone URI); empty = the phone's default alarm. */
         val alarmSound: String,
     ) {
@@ -87,6 +89,7 @@ class Prefs(context: Context) {
         httpTts = sp.getString("tts_http", "")!!,
         ttsCacheMb = sp.getInt("tts_cache_mb", 50),
         ttsFallback = sp.getString("tts_fallback", "piper")!!,
+        piperFa = sp.getString("piper_fa", "fa")!!,
         ttsPrices = sp.all.keys.filter { it.startsWith("tts_price_") }.associate { it.removePrefix("tts_price_") to sp.getString(it, "")!! },
         alarmSound = sp.getString("alarmSound", "")!!,
     )
@@ -109,6 +112,7 @@ class Prefs(context: Context) {
     fun setHttpTts(json: String) = update { putString("tts_http", json) }
     fun setTtsCacheMb(mb: Int) = update { putInt("tts_cache_mb", mb.coerceIn(5, 2000)) }
     fun setTtsFallback(engine: String) = update { putString("tts_fallback", engine) }
+    fun setPiperFa(key: String) = update { putString("piper_fa", key) }
     fun setTtsPrice(engine: String, value: String) = update { putString("tts_price_$engine", value) }
     fun setCustomVoices(v: List<Voice>) = update { putString("customVoices", Voices.encode(v)) }
     fun setAlarmSound(uri: String) = update { putString("alarmSound", uri) }

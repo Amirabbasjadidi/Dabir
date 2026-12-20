@@ -124,3 +124,13 @@ its own build of 1.28.2 whose C API symbol is tagged `VERS_1.28.2` (the official
 `libs/sherpa-onnx-1.13.8-ort-1.28.0.aar` from the pinned AAR: its `libonnxruntime.so` left out and its JNI library's
 needed version renamed to `VERS_1.28.0` (`OrtGetApiBase` is the only ONNX Runtime symbol it imports). Piper then runs on
 the official runtime; `OfflineVoiceTest` checks both voices.
+
+## Second Persian Piper voice: pertts "amir" (v1.8.0)
+
+[datacula/pertts](https://huggingface.co/datacula/pertts) (MIT; CC0 dataset; fine-tuned from the lessac checkpoint) has
+one voice, `fa_IR-amir-medium`. AI settings → offline voice → "Persian Piper voice" chooses between ganji_adabi (the
+default, unchanged, kept in its old folder `voice/current`) and amir (`voice/fa-amir`); each has its own download,
+"Test voice", save-to-file and delete. The zip is sherpa-onnx's `vits-piper-fa_IR-amir-medium` directory (its model
+json is identical to pertts'), repacked as `dabir-voice-fa-amir.zip` on release `voice-fa-amir-1`, SHA-256
+`972e76be3be631fcd91fffbb01e5ee9d3b51cc6264b7cf5defa96668f2c06cd9`, about 67 MB. `OfflineVoiceTest` speaks every
+installed Persian Piper voice.
