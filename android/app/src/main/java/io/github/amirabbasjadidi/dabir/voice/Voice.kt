@@ -16,7 +16,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
@@ -137,37 +141,70 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
     var aiError: Exception? = null
         private set
 
-    /** Speaks [text] and returns when it is over; false when nothing could speak (the reply is on screen anyway). */
+    private var job: Job? = null
+
+    /**
+     * Speaks [reply] sentence by sentence and returns when it is over; false when nothing could speak (the reply is on
+     * screen anyway). The first sentence plays as soon as it is ready while the next two are made; each sentence that
+     * the chosen engine could not make is spoken on the phone. [stop] ends it and cancels the requests still running.
+     */
     suspend fun say(reply: String, lang: String): Boolean {
         stop()
         val text = Emoji.strip(reply).ifEmpty { return false }
-        val d = CompletableDeferred<Unit>().also { done = it }
+        val parts = Sentences.split(text)
+        var spoke = false
+        var failed: Exception? = null
+        var mine: Job? = null
         try {
-            val mp3 = try { ai(text, lang).also { aiError = null } } catch (e: CancellationException) { throw e } catch (e: Exception) { aiError = e; null }
-            if (mp3 != null && play(mp3, d)) { d.await(); return true }
-            val tinyFirst = offlineFirst()
-            if (tinyFirst && playOffline(text, lang, d)) return true
-            val plain = Diacritics.strip(text) // tiny-ava's marks are for tiny-ava only
-            val ms = try { piper(lang).speak(plain) } catch (e: CancellationException) { throw e } catch (_: Exception) { 0L }
-            if (ms > 0) { onLocal(plain.length, ms); withTimeoutOrNull(ms + 300) { d.await() }; return true }
-            if (!tinyFirst && playOffline(text, lang, d)) return true
-            if (ready) {
-                val locale = Locale.forLanguageTag(lang)
-                if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
-                    tts.language = locale
-                    tts.speak(plain, TextToSpeech.QUEUE_FLUSH, null, "reply")
-                    withTimeoutOrNull(60_000) { d.await() }
-                    return true
+            coroutineScope {
+                mine = coroutineContext.job; job = mine
+                pipelined(parts.size, ahead = 2, fetch = { i ->
+                    try { ai(parts[i], lang) to null } catch (e: CancellationException) { throw e } catch (e: Exception) { null to e }
+                }) { i, (audio, error) ->
+                    if (error != null && failed == null) failed = error
+                    if (speakOne(parts[i], audio, lang)) spoke = true
                 }
             }
-            return false
         } catch (e: CancellationException) {
-            stop(); throw e
+            if (job === mine) stop() // else a newer [say] already stopped this one
+            if (currentCoroutineContext().isActive) return true // stopped by [stop], not by the caller
+            throw e
+        } finally {
+            aiError = failed
+            if (job === mine) job = null
         }
+        return spoke
     }
 
-    private suspend fun playOffline(text: String, lang: String, d: CompletableDeferred<Unit>): Boolean {
+    /** One sentence: the engine's [audio], else on the phone (Piper and tiny-ava in the chosen order, then Android's voice). */
+    private suspend fun speakOne(text: String, audio: ByteArray?, lang: String): Boolean {
+        if (audio != null && playAndWait(audio)) return true
+        val tinyFirst = offlineFirst()
+        if (tinyFirst && playOffline(text, lang)) return true
+        val plain = Diacritics.strip(text) // tiny-ava's marks are for tiny-ava only
+        val d = CompletableDeferred<Unit>().also { done = it }
+        val ms = try { piper(lang).speak(plain) } catch (e: CancellationException) { throw e } catch (_: Exception) { 0L }
+        if (ms > 0) { onLocal(plain.length, ms); withTimeoutOrNull(ms + 150) { d.await() }; return true }
+        if (!tinyFirst && playOffline(text, lang)) return true
+        if (ready) {
+            val locale = Locale.forLanguageTag(lang)
+            if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
+                tts.language = locale
+                tts.speak(plain, TextToSpeech.QUEUE_FLUSH, null, "reply")
+                withTimeoutOrNull(60_000) { d.await() }
+                return true
+            }
+        }
+        return false
+    }
+
+    private suspend fun playOffline(text: String, lang: String): Boolean {
         val audio = try { offline(text, lang) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return false
+        return playAndWait(audio)
+    }
+
+    private suspend fun playAndWait(audio: ByteArray): Boolean {
+        val d = CompletableDeferred<Unit>().also { done = it }
         if (!play(audio, d)) return false
         d.await(); return true
     }
@@ -180,6 +217,7 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
     }
 
     private suspend fun play(mp3: ByteArray, d: CompletableDeferred<Unit>): Boolean = withContext(Dispatchers.IO) {
+        player?.release(); player = null
         val f = File(appContext.cacheDir, "reply.audio").apply { writeBytes(mp3) }
         runCatching {
             MediaPlayer().apply {
@@ -196,6 +234,7 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
     }
 
     fun stop() {
+        job?.cancel(); job = null
         player?.run { runCatching { stop() }; release() }
         player = null
         piper("fa").stop(); piper("en").stop()
