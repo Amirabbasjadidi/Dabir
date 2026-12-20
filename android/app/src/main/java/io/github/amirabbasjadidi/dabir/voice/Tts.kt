@@ -10,9 +10,34 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
-/** A voice of one engine; [nameFa] where the name reads differently in Persian. */
-data class TtsVoice(val id: String, val name: String, val nameFa: String? = null) {
-    fun label(lang: String) = if (lang == "fa") nameFa ?: name else name
+/**
+ * A voice of one engine. Foreign voices (Gemini, OpenAI, ElevenLabs, Edge) keep their own name in both languages with
+ * a short description [about] in the app's language ("Marin, female, warm" / "Marin، زن، گرم"); [nameFa] is for
+ * voices with a Persian name of their own (Iranian services, tiny-ava).
+ */
+data class TtsVoice(val id: String, val name: String, val nameFa: String? = null, val about: About? = null) {
+    fun label(lang: String) = when {
+        about != null -> if (lang == "fa") "$name، ${about.fa}" else "$name, ${about.en}"
+        lang == "fa" -> nameFa ?: name
+        else -> name
+    }
+}
+
+/** A voice's description in both languages: gender ('f', 'm' or 'n' for neutral), then a trait from [TRAITS]. */
+class About(gender: Char, trait: String? = null) {
+    val en = listOfNotNull(GENDER.getValue(gender).first, trait).joinToString(", ")
+    val fa = listOfNotNull(GENDER.getValue(gender).second, trait?.let { TRAITS.getValue(it) }).joinToString("، ")
+
+    companion object {
+        private val GENDER = mapOf('f' to ("female" to "زن"), 'm' to ("male" to "مرد"), 'n' to ("neutral" to "خنثی"))
+        val TRAITS = mapOf("bright" to "روشن", "upbeat" to "سرزنده", "informative" to "اطلاع‌رسان", "firm" to "محکم",
+            "excitable" to "پرشور", "youthful" to "جوان", "breezy" to "سبک", "easy-going" to "راحت", "breathy" to "نفس‌دار",
+            "clear" to "واضح", "smooth" to "نرم", "gravelly" to "خش‌دار", "soft" to "ملایم", "even" to "متعادل", "mature" to "پخته",
+            "forward" to "رک", "friendly" to "دوستانه", "casual" to "خودمانی", "gentle" to "آرام", "lively" to "سرحال",
+            "knowledgeable" to "دانا", "warm" to "گرم", "deep" to "بم", "calm" to "آرام", "storyteller" to "قصه‌گو",
+            "expressive" to "پرحس", "balanced" to "متعادل", "cheerful" to "شاد", "confident" to "مطمئن", "Persian" to "فارسی",
+            "studio" to "استودیویی")
+    }
 }
 
 /**
@@ -49,22 +74,31 @@ object Engines {
 
     fun models(engine: String): List<String> = when (engine) {
         GEMINI -> listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts")
-        OPENAI -> listOf("gpt-audio-mini", "gpt-audio-1.5")
+        OPENAI -> listOf("gpt-audio-1.5")
         ELEVEN -> listOf("eleven_v4", "eleven_v4_turbo", "eleven_v3", "eleven_multilingual_v2", "eleven_flash_v2_5")
         else -> emptyList()
     }
 
-    /** Gemini's 30 prebuilt voices; each speaks both languages. */
-    private val GEMINI_VOICES = listOf("Kore", "Zephyr", "Puck", "Charon", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe", "Autonoe",
-        "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam",
-        "Schedar", "Gacrux", "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat").map { TtsVoice(it, it) }
-    private val OPENAI_VOICES = listOf(TtsVoice("marin", "Marin", "مارینا"), TtsVoice("cedar", "Cedar", "سدریک")) +
-        listOf("alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse").map { TtsVoice(it, it.replaceFirstChar(Char::uppercase)) }
+    /** Gemini's 30 prebuilt voices, each with Google's one-word description; each speaks both languages. */
+    private val GEMINI_VOICES = listOf("Kore" to "f firm", "Zephyr" to "f bright", "Puck" to "m upbeat", "Charon" to "m informative",
+        "Fenrir" to "m excitable", "Leda" to "f youthful", "Orus" to "m firm", "Aoede" to "f breezy", "Callirrhoe" to "f easy-going",
+        "Autonoe" to "f bright", "Enceladus" to "m breathy", "Iapetus" to "m clear", "Umbriel" to "m easy-going", "Algieba" to "m smooth",
+        "Despina" to "f smooth", "Erinome" to "f clear", "Algenib" to "m gravelly", "Rasalgethi" to "m informative", "Laomedeia" to "f upbeat",
+        "Achernar" to "f soft", "Alnilam" to "m firm", "Schedar" to "m even", "Gacrux" to "f mature", "Pulcherrima" to "f forward",
+        "Achird" to "m friendly", "Zubenelgenubi" to "m casual", "Vindemiatrix" to "f gentle", "Sadachbia" to "m lively",
+        "Sadaltager" to "m knowledgeable", "Sulafat" to "f warm").map { (n, d) -> TtsVoice(n, n, about = about(d)) }
+    private val OPENAI_VOICES = listOf("marin" to "f warm", "cedar" to "m deep", "alloy" to "n balanced", "ash" to "m clear", "ballad" to "m soft",
+        "coral" to "f warm", "echo" to "m calm", "fable" to "m storyteller", "nova" to "f bright", "onyx" to "m deep", "sage" to "f calm",
+        "shimmer" to "f soft", "verse" to "m expressive").map { (id, d) -> TtsVoice(id, id.replaceFirstChar(Char::uppercase), about = about(d)) }
     private val EDGE_VOICES = mapOf(
-        "fa" to listOf(TtsVoice("fa-IR-DilaraNeural", "Dilara", "دلارا"), TtsVoice("fa-IR-FaridNeural", "Farid", "فرید")),
-        "en" to listOf("Emma" to "EmmaMultilingual", "Andrew" to "AndrewMultilingual", "Ava" to "AvaMultilingual", "Brian" to "BrianMultilingual",
-            "Aria" to "Aria", "Jenny" to "Jenny", "Guy" to "Guy").map { (n, id) -> TtsVoice("en-US-${id}Neural", n) },
+        "fa" to listOf(TtsVoice("fa-IR-DilaraNeural", "Dilara", about = About('f', "Persian")), TtsVoice("fa-IR-FaridNeural", "Farid", about = About('m', "Persian"))),
+        "en" to listOf(Triple("Emma", "EmmaMultilingual", "f cheerful"), Triple("Andrew", "AndrewMultilingual", "m warm"),
+            Triple("Ava", "AvaMultilingual", "f expressive"), Triple("Brian", "BrianMultilingual", "m casual"), Triple("Aria", "Aria", "f confident"),
+            Triple("Jenny", "Jenny", "f friendly"), Triple("Guy", "Guy", "m clear")).map { (n, id, d) -> TtsVoice("en-US-${id}Neural", n, about = about(d)) },
     )
+
+    /** "f warm" → female, warm. */
+    private fun about(d: String) = About(d[0], d.substringAfter(' ', "").ifEmpty { null })
     private val PIPER_VOICE = listOf(TtsVoice("default", "Piper", "پایپر"))
     private val TINYAVA_VOICES = mapOf(
         "fa" to listOf(TtsVoice("parisa", "Parisa", "پریسا"), TtsVoice("mana", "Mana", "مانا")),
@@ -76,7 +110,7 @@ object Engines {
         return when {
             engine == GEMINI -> GEMINI_VOICES
             engine == OPENAI -> OPENAI_VOICES
-            engine == ELEVEN -> Voices.forLang(l, custom).filter { it.eleven }.map { TtsVoice(it.id, it.name, it.nameFa) }
+            engine == ELEVEN -> Voices.forLang(l, custom).filter { it.eleven }.map { TtsVoice(it.id, it.name, about = it.about) }
             engine == EDGE -> EDGE_VOICES.getValue(l)
             engine == TINYAVA -> TINYAVA_VOICES.getValue(l)
             engine == "$IRAN.${IranTts.CUSTOM}" -> httpVoices.ifEmpty { listOf("") }.map { TtsVoice(it, it.ifEmpty { "—" }) }

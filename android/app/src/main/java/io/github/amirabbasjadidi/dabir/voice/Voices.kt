@@ -5,27 +5,24 @@ package io.github.amirabbasjadidi.dabir.voice
  * OpenAI speech model; both through the provider's /audio/speech. [lang] is where it is listed ("" = both).
  */
 data class Voice(val id: String, val name: String, val lang: String, val eleven: Boolean = true, val custom: Boolean = false,
-                 val nameFa: String? = null) {
-    /** The name in the app's language (only the shared voices have both). */
-    fun label(lang: String) = if (lang == "fa") nameFa ?: name else name
-}
+                 val about: About? = null)
 
 object Voices {
     /** Persian ElevenLabs voices chosen by the user (Mitra was dropped: AvalAI answers 503 for it); English ones are ElevenLabs "Infinity" voices (the old default
      *  voices expire on 2026-12-31). */
     val BUILT_IN = listOf(
-        Voice("marin", "Marin", "", eleven = false, nameFa = "مارینا"),
-        Voice("cedar", "Cedar", "", eleven = false, nameFa = "سدریک"),
-        Voice("zagI4JNTfBvHyoNxaZWj", "آیلین", "fa"),
-        Voice("r1cYfgOxuf5xxbibU2hI", "پیمان", "fa"),
-        Voice("PEdcOLzbXYhL8IKOswXB", "آران", "fa"),
-        Voice("vJZ82xJdoy9JqX5RmoBD", "مرد استودیویی", "fa"),
-        Voice("OZ0L6eISlOejga3XjDFt", "Talia", "en"),
-        Voice("BFd5oBc2DDna33pSi4Gf", "Alicia", "en"),
-        Voice("g7LVvkPWALzPxOQbF6OE", "Jade", "en"),
-        Voice("l7kNoIfnJKPg7779LI2t", "Eddie", "en"),
-        Voice("fnYMz3F5gMEDGMWcH1ex", "Finley", "en"),
-        Voice("6WwXjDDEMyNmFG95zycZ", "Eldrin", "en"),
+        Voice("marin", "Marin", "", eleven = false, about = About('f', "warm")),
+        Voice("cedar", "Cedar", "", eleven = false, about = About('m', "deep")),
+        Voice("zagI4JNTfBvHyoNxaZWj", "Aylin", "fa", about = About('f', "Persian")),
+        Voice("r1cYfgOxuf5xxbibU2hI", "Peyman", "fa", about = About('m', "Persian")),
+        Voice("PEdcOLzbXYhL8IKOswXB", "Aran", "fa", about = About('m', "Persian")),
+        Voice("vJZ82xJdoy9JqX5RmoBD", "Studio Man", "fa", about = About('m', "studio")),
+        Voice("OZ0L6eISlOejga3XjDFt", "Talia", "en", about = About('f')),
+        Voice("BFd5oBc2DDna33pSi4Gf", "Alicia", "en", about = About('f')),
+        Voice("g7LVvkPWALzPxOQbF6OE", "Jade", "en", about = About('f')),
+        Voice("l7kNoIfnJKPg7779LI2t", "Eddie", "en", about = About('m')),
+        Voice("fnYMz3F5gMEDGMWcH1ex", "Finley", "en", about = About('m')),
+        Voice("6WwXjDDEMyNmFG95zycZ", "Eldrin", "en", about = About('m')),
     )
     val DEFAULT = mapOf("fa" to "zagI4JNTfBvHyoNxaZWj", "en" to "OZ0L6eISlOejga3XjDFt")
 
