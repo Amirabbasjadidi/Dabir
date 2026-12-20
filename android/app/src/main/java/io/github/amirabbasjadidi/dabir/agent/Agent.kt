@@ -69,6 +69,17 @@ class Agent(
 
     private fun runner() = ToolRunner(store, zone(), morningTime(), now)
 
+    /**
+     * The visible turns of [conversationId] (what the user said and the assistant's replies, without tool calls), so a
+     * conversation started in the command bar continues in the full-screen chat with its history. Empty once it expired.
+     */
+    suspend fun transcript(conversationId: String, mode: String = "apply"): List<Pair<Boolean, String>> =
+        conversations.load(conversationId, if (mode == "think") 0 else COMMAND_IDLE_MS).orEmpty().mapNotNull { m ->
+            val role = (m["role"] as? JsonPrimitive)?.contentOrNull
+            val text = (m["content"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            if ((role == "user" || role == "assistant") && text.isNotEmpty()) (role == "user") to text else null
+        }
+
     /** [image]: a photo the conversation is about. It is sent with every turn (the model sees it each time) but never stored. */
     suspend fun run(text: String, mode: String = "apply", conversationId: String? = null, image: ByteArray? = null): AgentResult {
         val p = profile()

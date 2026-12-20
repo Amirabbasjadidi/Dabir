@@ -56,6 +56,19 @@ class AgentTest {
         assertTrue(store.live().isEmpty())
     }
 
+    /** The full-screen chat opens the command bar's conversation and shows its turns, without tool traffic. */
+    @Test fun transcriptShowsTheSameConversation() = runBlocking {
+        mock.script += MockAi.call("add_task", args("title" to "خرید شیر"))
+        mock.script += MockAi.say("خرید شیر را اضافه کردم.")
+        val first = agent.run("خرید شیر")
+        mock.script += MockAi.say("فقط همین یکی.")
+        val second = agent.run("چند کار دارم؟", "apply", first.conversationId)
+        assertEquals(first.conversationId, second.conversationId)
+        assertEquals(listOf(true to "خرید شیر", false to "خرید شیر را اضافه کردم.", true to "چند کار دارم؟", false to "فقط همین یکی."),
+            agent.transcript(first.conversationId))
+        assertTrue(agent.transcript("unknown").isEmpty())
+    }
+
     @Test fun systemPromptHasTheDateTableAndVocabulary() = runBlocking {
         agent.run("خرید شیر")
         val system = mock.requests.first()["messages"].toString()

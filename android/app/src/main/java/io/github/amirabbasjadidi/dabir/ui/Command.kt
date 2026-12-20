@@ -120,6 +120,7 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
     val speaker = remember { app.speaker(context) }
     DisposableEffect(Unit) { onDispose { speaker.release() } }
     var voiceMode by remember { mutableStateOf(false) }
+    var fullChat by remember { mutableStateOf(false) }
     val res = remember(p.lang) { context }
     val configured by app.secrets.keySet.collectAsStateWithLifecycleCompat()
     fun err(e: Throwable) = res.aiError(e)
@@ -203,6 +204,8 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
             }
             OutlinedTextField(
                 text, { text = it }, Modifier.weight(1f).heightIn(min = Dimens.tap),
+                trailingIcon = if (configured) { { IconButton(onClick = { speaker.stop(); fullChat = true }, enabled = busy == Busy.NONE) {
+                    Ic(R.drawable.ic_maximize_2, stringResource(R.string.chat_open_full), size = 20) } } } else null,
                 placeholder = { Text(stringResource(if (configured) R.string.type_command else R.string.needs_ai_key)) },
                 enabled = configured && busy == Busy.NONE, maxLines = 4, shape = RoundedCornerShape(24.dpx),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
@@ -223,6 +226,7 @@ fun CommandBar(app: DabirApp, snackbar: SnackbarHostState, modifier: Modifier = 
         }
     }
     if (voiceMode) VoiceMode(app) { voiceMode = false }
+    if (fullChat) AgentChat(app, conversation, { conversation = it }) { fullChat = false }
 
 
     photo?.let { PhotoChat(app, it) { photo = null } }

@@ -71,16 +71,30 @@ private class Msg(val mine: Boolean, val text: String, val undo: Undo? = null, v
  * the photo on every turn, asks before changing anything ("chat" mode) and acts on "yes". Changes show with Undo.
  */
 @Composable
-fun PhotoChat(app: DabirApp, image: ByteArray, onClose: () -> Unit) {
+fun PhotoChat(app: DabirApp, image: ByteArray, onClose: () -> Unit) = ChatScreen(app, image, "chat", null, {}, R.string.photo_chat, onClose)
+
+/**
+ * The command bar's chat, full screen: the same conversation (its id comes in and every new id goes back through
+ * [onConversation]), its earlier turns shown, commands applied at once with Undo, voice through [VoiceMode].
+ */
+@Composable
+fun AgentChat(app: DabirApp, conversation: String?, onConversation: (String) -> Unit, onClose: () -> Unit) =
+    ChatScreen(app, null, "apply", conversation, onConversation, R.string.chat_full, onClose)
+
+@Composable
+private fun ChatScreen(app: DabirApp, image: ByteArray?, mode: String, startConversation: String?, onConversation: (String) -> Unit,
+                       title: Int, onClose: () -> Unit) {
     val context = LocalContext.current
     val p by app.prefs.state.collectAsState()
     val scope = rememberCoroutineScope()
     val msgs = remember { mutableStateListOf<Msg>() }
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var conversation by remember { mutableStateOf<String?>(null) }
+    var conversation by remember { mutableStateOf(startConversation) }
     var voice by remember { mutableStateOf(false) }
-    val bitmap = remember(image) { BitmapFactory.decodeByteArray(image, 0, image.size)?.asImageBitmap() }
+    val bitmap = remember(image) { image?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+    LaunchedEffect(Unit) { startConversation?.let { id -> msgs.addAll(0, app.agent.transcript(id, mode).map { (mine, t) -> Msg(mine, t) }) } }
+    fun setConversation(id: String) { conversation = id; onConversation(id) }
     val speaker = remember { app.speaker(context) }
     DisposableEffect(Unit) { onDispose { speaker.release() } }
     val list = rememberLazyListState()
@@ -95,8 +109,8 @@ fun PhotoChat(app: DabirApp, image: ByteArray, onClose: () -> Unit) {
         speaker.stop()
         scope.launch {
             try {
-                val r = app.agent.run(said, "chat", conversation, image)
-                conversation = r.conversationId
+                val r = app.agent.run(said, mode, conversation, image)
+                setConversation(r.conversationId)
                 msgs += Msg(false, r.reply, r.undo, r.actions.joinToString(if (p.persian) "؛ " else "; ") { it.summary })
                 if (p.speak) launch {
                     speaker.say(r.reply, p.lang)
@@ -120,7 +134,7 @@ fun PhotoChat(app: DabirApp, image: ByteArray, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.space2), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(R.drawable.ic_x, stringResource(R.string.close), onClose)
-                Text(stringResource(R.string.photo_chat), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.space4), verticalArrangement = Arrangement.spacedBy(Dimens.space3)) {
@@ -130,7 +144,10 @@ fun PhotoChat(app: DabirApp, image: ByteArray, onClose: () -> Unit) {
                             contentScale = ContentScale.Fit)
                     }
                 }
-                if (msgs.isEmpty()) item {
+                if (msgs.isEmpty() && image == null) item {
+                    Text(stringResource(R.string.chat_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (msgs.isEmpty() && image != null) item {
                     Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                         Text(stringResource(R.string.photo_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
@@ -168,7 +185,7 @@ fun PhotoChat(app: DabirApp, image: ByteArray, onClose: () -> Unit) {
     }
 
     if (voice) VoiceMode(app, image, conversation, onTurn = { c, heard, reply, undo ->
-        conversation = c
+        setConversation(c)
         msgs += Msg(true, heard)
         msgs += Msg(false, reply, undo)
     }) { voice = false }
