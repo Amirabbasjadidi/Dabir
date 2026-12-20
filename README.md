@@ -61,15 +61,23 @@ Choose in **Settings → AI settings → Voice of replies**. Each engine has its
 | Engine | Good | Not so good |
 |---|---|---|
 | **Gemini** via AvalAI (default; `gemini-3.8-flash-lite-tts` or `gemini-3.8-flash-tts`) | Cheap; Persian and English; 30 voices | Needs your AI key; low request limits on new accounts |
-| **OpenAI audio** via AvalAI (`gpt-audio-mini` or `gpt-audio-1.5`) | Natural; marin and cedar read Persian well | Costs more than Gemini; `gpt-audio-1.5` needs a higher account tier |
+| **OpenAI audio** via AvalAI (`gpt-audio-1.5`) | Natural; Marin and Cedar read Persian well | Costs more than Gemini; `gpt-audio-1.5` needs a higher account tier |
 | **ElevenLabs** via AvalAI | Highest quality; add any voice by its link | Very expensive |
 | **Edge** (Microsoft read-aloud) | Free, no key; Persian Dilara and Farid, several English voices | Unofficial: may stop working at any time |
 | **Iranian services** | Persian voices from Iranian companies, rial pricing | Each needs its own account and API key |
 | **tiny-ava** (offline) | Free, offline, light (40 MB); Persian voices Parisa and Mana, English voice Maya | Small model: less natural than the AI voices |
 | **Piper** (offline) | Free, works without internet, private; two Persian voices (Ganji, the default, and Amir from pertts) | The Persian voices sound flat; 67 MB per Persian voice, 36 MB (English) |
 
-When the chosen engine fails (an error, out of credit, a timeout), that reply is read once on the phone with Piper or
-tiny-ava (you choose which comes first; then the phone's own voice), with a small note. Emoji are never read aloud.
+Replies are read **sentence by sentence**: the first sentence starts playing as soon as it is ready, while the next two
+are made in the background, so the voice starts soon after the text appears. Stopping playback cancels the requests
+still running, so no credit is spent on sentences you will not hear.
+
+When the chosen engine fails for a sentence (an error, out of credit, a timeout), that sentence is read on the phone
+with Piper or tiny-ava (you choose which comes first; then the phone's own voice), with a small note. Emoji are never
+read aloud.
+
+Foreign voices (Gemini, OpenAI, ElevenLabs, Edge) are shown by their own names in both languages, with a short
+description in the app's language, such as "Marin, female, warm". Iranian services and tiny-ava keep their own names.
 
 ### Offline voices
 
@@ -113,10 +121,15 @@ speech-to-text, or had contradictory docs.
 
 ### Audio cache, usage and cost
 
-- Spoken replies are kept in a cache on the phone (50 MB by default, adjustable, with a **Clear cache** button).
-  The same text in the same voice plays from the cache at no cost.
-- AI settings shows, per engine, the characters and minutes spoken in the last 30 days and how many came from the cache.
-- Enter each engine's price in toman (per 1000 characters or per minute) to see an estimated cost.
+- Spoken sentences are kept in a cache on the phone, one by one (50 MB by default, adjustable, with a **Clear cache**
+  button). A sentence said before in the same voice, such as "Done", plays from the cache at no cost.
+- The cache can be turned off, and engines can be left out of it. Piper and tiny-ava are left out by default: they make
+  audio instantly, so caching them gains nothing.
+- AI settings shows, per engine, the characters and minutes spoken in the last 30 days; for engines that use the
+  cache, also how many sentences came from it.
+- Paid engines (Gemini, OpenAI audio, ElevenLabs, the Iranian services, Custom) have a price field: enter the price in
+  toman (per 1000 characters or per minute) to see an estimated cost. Free engines (Piper, tiny-ava, Edge) are marked
+  **Free** and have no price field.
 
 ## Speech to text
 
