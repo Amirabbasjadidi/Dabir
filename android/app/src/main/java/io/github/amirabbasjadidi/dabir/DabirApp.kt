@@ -69,7 +69,7 @@ class DabirApp : Application() {
     val audioCache by lazy { AudioCache(File(cacheDir, "tts"), { prefs.state.value.ttsCacheMb * 1_048_576L }) }
     val tts by lazy {
         Tts(ai, EdgeTts(), IranTts({ secrets.get(it) }, { HttpTtsConfig.decode(prefs.state.value.httpTts) }), audioCache, RoomTtsUsage(db.tasks()), debug,
-            tinyAva = { text, voice, lang -> tinyAva.wav(text, voice, lang) })
+            tinyAva = { text, voice, lang -> tinyAva.wav(text, voice, lang) }, caching = { prefs.state.value.caches(it) })
     }
 
     /** The engine, model and voice chosen for [lang] ([engine] "iran" resolves to the chosen Iranian service). */

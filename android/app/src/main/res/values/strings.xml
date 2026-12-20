@@ -366,12 +366,16 @@
     <string name="tts_offline">صدای آفلاین (پشتیبان همهٔ موتورها)</string>
     <string name="tts_cache">حافظهٔ صداها</string>
     <string name="tts_cache_used">%1$s از %2$s مگابایت پر است.</string>
-    <string name="tts_cache_note">جوابی که قبلاً خوانده شده، از همین حافظه پخش می‌شود و هزینه ندارد.</string>
+    <string name="tts_cache_note">جمله‌ای که قبلاً خوانده شده، از همین حافظه پخش می‌شود و هزینه ندارد.</string>
+    <string name="tts_cache_on">صداها را در حافظه نگه دار</string>
+    <string name="tts_cache_skip">این موتورها در حافظه نروند:</string>
+    <string name="tts_cache_skip_note">هر جمله جدا نگه داشته می‌شود، پس جمله‌های تکراری مثل «انجام شد» دوباره ساخته نمی‌شوند. صداهای آفلاین فوری ساخته می‌شوند و نگه داشتنشان سودی ندارد.</string>
     <string name="tts_cache_cap">سقف (مگابایت)</string>
     <string name="tts_cache_clear">پاک کردن حافظه</string>
     <string name="tts_usage">مصرف صدا در ۳۰ روز گذشته</string>
     <string name="tts_usage_none">هنوز جوابی با صدا خوانده نشده است.</string>
     <string name="tts_usage_line">%1$s نویسه، %2$s دقیقه؛ %3$s بار از حافظه، %4$s خطا</string>
+    <string name="tts_usage_line_nocache">%1$s نویسه، %2$s دقیقه؛ %3$s خطا</string>
     <string name="tts_price">قیمت (تومان)</string>
     <string name="tts_per_1000">هر ۱۰۰۰ نویسه</string>
     <string name="tts_per_min">هر دقیقه</string>

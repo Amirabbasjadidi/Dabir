@@ -1,5 +1,6 @@
 package io.github.amirabbasjadidi.dabir.ui
 
+import io.github.amirabbasjadidi.dabir.data.Prefs
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -164,7 +165,7 @@ fun VoiceChoice(app: DabirApp) {
         speaker.playOnly(app.tinyAva.wav(sample, app.ttsChoice(lang, Engines.TINYAVA).voice, lang))
     })
     TinyAvaCredit()
-    AudioCacheSettings(app, p.ttsCacheMb, p.persian, testing)
+    AudioCacheSettings(app, p, testing)
 
     if (adding) AddVoiceDialog(onAdd = { v ->
         app.prefs.setCustomVoices(p.customVoices.filter { it.id != v.id } + v.copy(lang = lang)); app.prefs.setTtsVoice(Engines.ELEVEN, lang, v.id)
@@ -218,7 +219,9 @@ private fun CustomHttpSettings(app: DabirApp) {
 }
 
 @Composable
-private fun AudioCacheSettings(app: DabirApp, capMb: Int, persian: Boolean, testing: Boolean) {
+private fun AudioCacheSettings(app: DabirApp, p: Prefs.State, testing: Boolean) {
+    val capMb = p.ttsCacheMb
+    val persian = p.persian
     val scope = rememberCoroutineScope()
     var cleared by remember { mutableLongStateOf(0L) }
     // Re-read after a test (it may have added audio) and after a clear or a new limit.
@@ -228,6 +231,17 @@ private fun AudioCacheSettings(app: DabirApp, capMb: Int, persian: Boolean, test
     Text(stringResource(R.string.tts_cache_used, Dates.digits("%.1f".format(java.util.Locale.US, used / 1_048_576.0), persian), Dates.digits(capMb.toString(), persian)),
         style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(R.string.tts_cache_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SwitchRow(stringResource(R.string.tts_cache_on), p.ttsCache, { app.prefs.setTtsCache(it) })
+    if (p.ttsCache) {
+        Text(stringResource(R.string.tts_cache_skip), style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
+            Engines.ALL.forEach { e ->
+                FilterChip(e in p.ttsCacheSkip, { app.prefs.setTtsCacheSkip(if (e in p.ttsCacheSkip) p.ttsCacheSkip - e else p.ttsCacheSkip + e) },
+                    { Text(engineLabel(e, if (persian) "fa" else "en")) })
+            }
+        }
+        Text(stringResource(R.string.tts_cache_skip_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
         OutlinedTextField(cap, { cap = it.filter(Char::isDigit).take(4) }, Modifier.width(140.dpx), label = { Text(stringResource(R.string.tts_cache_cap)) },
             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
@@ -254,8 +268,10 @@ fun TtsUsageSection(app: DabirApp, usage: List<TtsUsageSummary>) {
         var priceText by remember(u.engine) { mutableStateOf(price?.let { TtsCost.plain(it) }.orEmpty()) }
         Column(Modifier.fillMaxWidth().padding(vertical = Dimens.space1), verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
             Text(engineLabel(u.engine, lang), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.tts_usage_line, n(u.chars.toString()), n("%.1f".format(java.util.Locale.US, minutes)), n(u.cacheHits.toString()),
-                n(u.failed.toString())), style = MaterialTheme.typography.bodyMedium)
+            Text(if (p.caches(u.engine)) stringResource(R.string.tts_usage_line, n(u.chars.toString()), n("%.1f".format(java.util.Locale.US, minutes)),
+                n(u.cacheHits.toString()), n(u.failed.toString()))
+                else stringResource(R.string.tts_usage_line_nocache, n(u.chars.toString()), n("%.1f".format(java.util.Locale.US, minutes)), n(u.failed.toString())),
+                style = MaterialTheme.typography.bodyMedium)
             if (u.engine != Engines.PIPER) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                     OutlinedTextField(priceText, { v -> priceText = v.filter { it.isDigit() || it == '.' }.take(9)

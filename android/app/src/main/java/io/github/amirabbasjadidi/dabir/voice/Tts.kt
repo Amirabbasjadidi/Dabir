@@ -112,15 +112,18 @@ class Tts(
     private val debug: DebugSink,
     private val timeoutMs: Long = 45_000,
     private val tinyAva: LocalTts = LocalTts { _, _, _ -> throw ProviderException(ProviderException.Kind.NOT_CONFIGURED) },
+    /** Whether an engine's audio goes through [cache] (the cache switch and its exceptions in AI settings). */
+    private val caching: (engine: String) -> Boolean = { true },
 ) {
     suspend fun audio(text: String, c: TtsChoice): ByteArray {
         val key = AudioCache.key(text, c.engine, c.model, c.voice)
-        cache.get(key)?.let { usage.record(TtsUsage(c.engine, c.model, text.length, Audio.durationMs(it), cached = true, ok = true)); return it }
+        val cached = caching(c.engine)
+        if (cached) cache.get(key)?.let { usage.record(TtsUsage(c.engine, c.model, text.length, Audio.durationMs(it), cached = true, ok = true)); return it }
         val started = System.currentTimeMillis()
         try {
             val bytes = withTimeoutOrNull(timeoutMs) { synthesize(text, c) } ?: throw ProviderException(ProviderException.Kind.TIMEOUT)
             if (!Audio.playable(bytes)) throw ProviderException(ProviderException.Kind.BAD_ANSWER, body = bytes.decodeToString().take(2000))
-            cache.put(key, bytes)
+            if (cached) cache.put(key, bytes)
             usage.record(TtsUsage(c.engine, c.model, text.length, Audio.durationMs(bytes), cached = false, ok = true))
             return bytes
         } catch (e: CancellationException) {

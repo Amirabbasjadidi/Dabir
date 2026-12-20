@@ -366,12 +366,16 @@
     <string name="tts_offline">Offline voice (the fallback for every engine)</string>
     <string name="tts_cache">Audio cache</string>
     <string name="tts_cache_used">%1$s of %2$s MB used.</string>
-    <string name="tts_cache_note">A reply that was read before plays from this cache at no cost.</string>
+    <string name="tts_cache_note">A sentence that was read before plays from this cache at no cost.</string>
+    <string name="tts_cache_on">Keep voice audio in the cache</string>
+    <string name="tts_cache_skip">Do not cache these engines:</string>
+    <string name="tts_cache_skip_note">Each sentence is kept separately, so repeated ones such as "Done" are not made again. Offline voices are made instantly, so caching them gains nothing.</string>
     <string name="tts_cache_cap">Limit (MB)</string>
     <string name="tts_cache_clear">Clear cache</string>
     <string name="tts_usage">Voice usage, last 30 days</string>
     <string name="tts_usage_none">No replies read aloud yet.</string>
     <string name="tts_usage_line">%1$s chars, %2$s min; %3$s from cache, %4$s failed</string>
+    <string name="tts_usage_line_nocache">%1$s chars, %2$s min; %3$s failed</string>
     <string name="tts_price">Price (toman)</string>
     <string name="tts_per_1000">per 1000 chars</string>
     <string name="tts_per_min">per minute</string>
