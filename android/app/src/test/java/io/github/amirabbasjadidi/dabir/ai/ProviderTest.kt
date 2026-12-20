@@ -2,7 +2,6 @@ package io.github.amirabbasjadidi.dabir.ai
 
 import io.github.amirabbasjadidi.dabir.testing.MockAi
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -83,15 +82,32 @@ class ProviderTest {
         assertEquals("آرش، ماهگون", mock.requests.last()["prompt"]!!.let { (it as JsonPrimitive).content })
     }
 
+    /** Every offered model is one AvalAI's /audio/transcriptions takes, and each gets the language. */
     @Test fun sttModelsAndTheLanguageField() = runBlocking {
-        assertEquals("gpt-transcribe", AiConfig().sttModel)
-        provider.transcribe("audio".toByteArray(), "v.wav", "audio/wav", "fa")
-        // gpt-transcribe takes "languages" on AvalAI and rejects both together, so it gets none and detects the language.
-        assertEquals("gpt-transcribe", mock.requests.last()["model"]!!.jsonPrimitive.content)
-        assertEquals(JsonNull, mock.requests.last()["language"])
-        cfg = cfg.copy(sttModel = "groq.whisper-large-v3-turbo")
-        provider.transcribe("audio".toByteArray(), "v.wav", "audio/wav", "fa")
-        assertEquals("fa", mock.requests.last()["language"]!!.jsonPrimitive.content)
+        assertEquals("gpt-4o-mini-transcribe", AiConfig().sttModel)
+        assertEquals(listOf("gpt-4o-mini-transcribe", "gpt-4o-transcribe", "groq.whisper-large-v3-turbo", "scribe_v2"), AiConfig.STT_MODELS)
+        for (model in AiConfig.STT_MODELS) {
+            cfg = cfg.copy(sttModel = model)
+            assertEquals("فردا جلسه", provider.transcribe("..${MockAi.TRANSCRIPT_MARKER}فردا جلسه".toByteArray(), "v.wav", "audio/wav", "fa"))
+            assertEquals(model, mock.requests.last()["model"]!!.jsonPrimitive.content)
+            assertEquals("fa", mock.requests.last()["language"]!!.jsonPrimitive.content)
+        }
+    }
+
+    /** A model the endpoint rejects ("not supported by the … endpoint") gets its own error, not a bare HTTP 400. */
+    @Test fun unsupportedSttModel() = runBlocking {
+        for (model in AiConfig.RETIRED_STT) {
+            cfg = cfg.copy(sttModel = model)
+            assertEquals(ProviderException.Kind.UNSUPPORTED_MODEL, kindOf { provider.transcribe("audio".toByteArray(), "v.wav", "audio/wav", "fa") })
+        }
+    }
+
+    /** A saved gpt-transcribe or scribe_v3 (v1.7.0–1.8.0) becomes the default; other saved models stay. */
+    @Test fun retiredSttModelsMigrate() {
+        assertEquals("gpt-4o-mini-transcribe", AiConfig.sttModel("gpt-transcribe"))
+        assertEquals("gpt-4o-mini-transcribe", AiConfig.sttModel("scribe_v3"))
+        assertEquals("whisper-1", AiConfig.sttModel("whisper-1"))
+        assertEquals("scribe_v2", AiConfig.sttModel("scribe_v2"))
     }
 
     @Test fun readsPhotosOnlyWithAVisionModel() = runBlocking {

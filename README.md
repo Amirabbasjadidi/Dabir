@@ -121,9 +121,16 @@ speech-to-text, or had contradictory docs.
 ## Speech to text
 
 Choose the model in AI settings:
-- **gpt-transcribe** (default): accurate for Persian and English.
-- **groq.whisper-large-v3-turbo**: fast and cheap.
-- **scribe_v3** (ElevenLabs): accurate, costs more.
+- **gpt-4o-mini-transcribe** (default): fast and cheap, for Persian and English.
+- **gpt-4o-transcribe**: more accurate, costs more.
+- **groq.whisper-large-v3-turbo**: Whisper on Groq, fast and cheap.
+- **scribe_v2** (ElevenLabs Scribe): accurate, costs more.
+
+**Test speech-to-text model** sends a short recording to the chosen model and shows what it heard, or the error. The
+recording is a sentence spoken by tiny-ava when it is downloaded, otherwise a second of silence. A model the service
+does not take for speech-to-text gets a clear message: choose another model from the list. If you had gpt-transcribe
+or scribe_v3 (offered in 1.7.0–1.8.0, but not accepted by AvalAI's speech-to-text endpoint), it switches to the default
+on update.
 
 ## Debug mode
 

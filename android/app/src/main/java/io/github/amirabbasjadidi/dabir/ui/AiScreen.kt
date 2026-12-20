@@ -37,6 +37,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import io.github.amirabbasjadidi.dabir.DabirApp
+import io.github.amirabbasjadidi.dabir.voice.wav
+import io.github.amirabbasjadidi.dabir.voice.Engines
+import android.content.Context
 import io.github.amirabbasjadidi.dabir.R
 import io.github.amirabbasjadidi.dabir.ai.AiConfig
 import io.github.amirabbasjadidi.dabir.ai.UrlRules
@@ -60,6 +63,8 @@ fun AiSettingsScreen(onBack: () -> Unit) {
     var fallbackAfter by remember { mutableStateOf(saved.fallbackAfterSec.toString()) }
     var key by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
+    var sttResult by remember { mutableStateOf<String?>(null) } // shown under its own button
+    var sttBusy by remember { mutableStateOf(false) }
     var models by remember { mutableStateOf<List<String>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     val since = remember { System.currentTimeMillis() - 30L * 86_400_000 }
@@ -73,12 +78,13 @@ fun AiSettingsScreen(onBack: () -> Unit) {
     val draft = c.copy(timeoutSec = timeout.toIntOrNull() ?: saved.timeoutSec, fallbackAfterSec = fallbackAfter.toIntOrNull() ?: saved.fallbackAfterSec)
     val dirty = draft != saved
 
-    fun check(block: suspend () -> String) {
+    fun check(stt: Boolean = false, block: suspend () -> String) {
         if (dirty) app.aiSettings.save(draft)
-        busy = true; result = null
+        busy = true; sttBusy = stt; result = null; sttResult = null
         scope.launch {
-            result = try { block() } catch (e: Exception) { context.aiError(e) }
-            busy = false
+            val r = try { block() } catch (e: Exception) { context.aiError(e) }
+            if (stt) sttResult = r else result = r
+            busy = false; sttBusy = false
         }
     }
 
@@ -111,9 +117,14 @@ fun AiSettingsScreen(onBack: () -> Unit) {
             field(R.string.ai_think_model, c.thinkModel, { c = c.copy(thinkModel = it) })
             // A model typed in by hand before v1.7.0 stays listed, so choosing nothing changes nothing.
             Picker(stringResource(R.string.ai_stt_model), (AiConfig.STT_MODELS + c.sttModel).distinct().map {
-                Option(it, it, stringResource(when (it) { AiConfig.STT_MODELS[0] -> R.string.stt_note_default; AiConfig.STT_MODELS[1] -> R.string.stt_note_fast
-                    AiConfig.STT_MODELS[2] -> R.string.stt_note_scribe; else -> R.string.stt_note_custom }))
+                Option(it, it, stringResource(when (it) { AiConfig.STT_MODELS[0] -> R.string.stt_note_default; AiConfig.STT_MODELS[1] -> R.string.stt_note_accurate
+                    AiConfig.STT_MODELS[2] -> R.string.stt_note_fast; AiConfig.STT_MODELS[3] -> R.string.stt_note_scribe; else -> R.string.stt_note_custom }))
             }, c.sttModel, { c = c.copy(sttModel = it) })
+            OutlinedButton(onClick = { check(stt = true) { context.testStt(app, p.lang) } }, enabled = keySet && !busy && urlError == null) {
+                Text(stringResource(R.string.stt_test))
+            }
+            if (sttBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            sttResult?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium) }
             field(R.string.ai_vision_model, c.visionModel, { c = c.copy(visionModel = it) })
             Text(stringResource(R.string.ai_vision_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             field(R.string.ai_timeout_sec, timeout, { timeout = it.filter(Char::isDigit) }, number = true)
@@ -133,7 +144,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
             }
             OutlinedButton(onClick = { check { context.getString(R.string.ai_test_ok, app.ai.testVision(draft.visionModel)) } },
                 enabled = keySet && !busy && urlError == null && draft.visionModel.isNotBlank()) { Text(stringResource(R.string.ai_test_vision)) }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy && !sttBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
             result?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium) }
             if (models.isNotEmpty()) Text(models.joinToString("\n"), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -241,4 +252,16 @@ fun VoiceSection(app: DabirApp, pack: VoicePack? = null, ready: Int = R.string.v
             }
         }
     }
+}
+
+/**
+ * Sends a short WAV to the chosen speech-to-text model. The sample is a sentence spoken by tiny-ava when it is
+ * downloaded (so the result shows what was heard), otherwise one second of silence (which still proves the model is taken).
+ */
+private suspend fun Context.testStt(app: DabirApp, lang: String): String {
+    val sentence = getString(R.string.voice_sample)
+    val sample = if (app.tinyAva.installed) app.tinyAva.wav(sentence, app.ttsChoice(lang, Engines.TINYAVA).voice, lang)
+        else wav(ByteArray(16_000 * 2), 16_000)
+    val heard = app.ai.transcribe(sample, "test.wav", "audio/wav", lang)
+    return if (heard.isBlank()) getString(R.string.stt_test_silent) else getString(R.string.stt_test_heard, heard)
 }

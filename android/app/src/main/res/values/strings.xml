@@ -285,7 +285,12 @@
     <string name="report_done_on_day">همان روز</string>
     <string name="report_moved">عقب افتاد</string>
     <string name="report_missed">انجام نشد</string>
-    <string name="stt_note_default">پیش‌فرض؛ دقیق برای فارسی و انگلیسی</string>
+    <string name="stt_note_default">پیش‌فرض؛ سریع و ارزان، برای فارسی و انگلیسی</string>
+    <string name="stt_note_accurate">دقیق‌تر، گران‌تر</string>
+    <string name="stt_test">آزمایش مدل گفتار به متن</string>
+    <string name="stt_test_heard">مدل کار می‌کند. شنید: «%1$s»</string>
+    <string name="stt_test_silent">مدل کار می‌کند (نمونه سکوت بود و چیزی شنیده نشد).</string>
+    <string name="ai_stt_unsupported">این مدل برای تبدیل گفتار به متن پشتیبانی نمی‌شود؛ مدل دیگری از فهرست انتخاب کنید.</string>
     <string name="stt_note_fast">Whisper روی Groq؛ سریع و ارزان</string>
     <string name="stt_note_scribe">Scribe از ElevenLabs؛ دقیق، گران‌تر</string>
     <string name="stt_note_custom">مدلی که خودتان وارد کرده بودید</string>

@@ -36,7 +36,8 @@ class ProviderException(val kind: Kind, val status: Int = 0, detail: String = ""
     /** Out of credit or over the request limit (AvalAI answers 429 for both). */
     val limited get() = status == 429
 
-    enum class Kind { NOT_CONFIGURED, NO_VISION_MODEL, INSECURE_URL, BAD_KEY, NETWORK, TIMEOUT, HTTP, BAD_ANSWER }
+    /** UNSUPPORTED_MODEL: the speech-to-text endpoint does not take the chosen model (400 "not supported by the … endpoint"). */
+    enum class Kind { NOT_CONFIGURED, NO_VISION_MODEL, INSECURE_URL, BAD_KEY, NETWORK, TIMEOUT, HTTP, BAD_ANSWER, UNSUPPORTED_MODEL }
 }
 
 /** One AI call, for the local usage log. */
@@ -158,17 +159,18 @@ class Provider(
     /** Speech to text. [prompt] carries the user's vocabulary (names and brands). */
     suspend fun transcribe(audio: ByteArray, fileName: String, mime: String, language: String, prompt: String = ""): String {
         val (cfg, key) = base()
-        return logged("stt", cfg.sttModel, "/audio/transcriptions", 0) {
+        return try { logged("stt", cfg.sttModel, "/audio/transcriptions", 0) {
             val body = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("model", cfg.sttModel).addFormDataPart("response_format", "json")
-                // AvalAI's gpt-transcribe wants "languages" and rejects "language"; without either it detects the language.
-                .apply { if (!cfg.sttModel.startsWith("gpt-transcribe")) addFormDataPart("language", language) }
+                .addFormDataPart("language", language)
                 .apply { if (prompt.isNotBlank()) addFormDataPart("prompt", prompt.take(800)) }
                 .addFormDataPart("file", fileName, audio.toRequestBody(mime.toMediaType())).build()
             val text = send(cfg, key, "/audio/transcriptions", body, cfg.timeoutSec)
             val t = runCatching { json.parseToJsonElement(text).jsonObject["text"]?.jsonPrimitive?.contentOrNull }.getOrNull()
                 ?: throw ProviderException(ProviderException.Kind.BAD_ANSWER, body = text.take(2000))
             t.trim() to null
+        } } catch (e: ProviderException) {
+            throw if (e.status == 400 && UNSUPPORTED.containsMatchIn(e.body)) ProviderException(ProviderException.Kind.UNSUPPORTED_MODEL, 400, body = e.body) else e
         }
     }
 
@@ -256,6 +258,9 @@ class Provider(
     }
 
     companion object {
+        /** AvalAI's answer to a model the endpoint does not take: "… is not supported by the /v1/audio/transcriptions endpoint". */
+        private val UNSUPPORTED = Regex("not supported by the .*endpoint", RegexOption.IGNORE_CASE)
+
         val READ_PROMPT = mapOf(
             "fa" to "این عکس یک صفحه از دفترچه یا یادداشت است. هر کار یا یادداشت را دقیقاً همان‌طور که نوشته شده، هر کدام در یک خط، " +
                 "بنویس. چیزی اضافه یا تفسیر نکن. اگر متنی خوانا نیست، هیچ چیز ننویس.",

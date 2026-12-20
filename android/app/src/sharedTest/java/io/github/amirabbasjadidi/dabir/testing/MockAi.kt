@@ -37,6 +37,9 @@ class MockAi : Dispatcher() {
         private val json = Json { ignoreUnknownKeys = true }
         const val NOTEBOOK_DEFAULT = "خرید شیر\nزنگ به کیان فردا ساعت ۱۰"
         const val TRANSCRIPT_MARKER = "DABIR-TRANSCRIPT:"
+        /** The models AvalAI's /audio/transcriptions takes; any other gets its 400 "not supported by the … endpoint". */
+        val STT_ACCEPTED = setOf("gpt-4o-mini-transcribe", "gpt-4o-transcribe", "gpt-4o-transcribe-diarize", "whisper-1",
+            "groq.whisper-large-v3", "groq.whisper-large-v3-turbo", "scribe_v1", "scribe_v2")
         /** MPEG-1 Layer III frames at 128 kbit/s: 4 × 418 bytes ≈ 104 ms. */
         val SILENT_MP3: ByteArray = ByteArray(418 * 4).also { b -> for (f in 0 until 4) { b[f * 418] = 0xFF.toByte(); b[f * 418 + 1] = 0xFB.toByte(); b[f * 418 + 2] = 0x90.toByte(); b[f * 418 + 3] = 0x64 } }
 
@@ -161,6 +164,8 @@ class MockAi : Dispatcher() {
                 val prompt = Regex("name=\"prompt\"\r\n\r\n([^\r]*)").find(body)?.groupValues?.get(1).orEmpty()
                 val field = { name: String -> Regex("name=\"$name\"\r\n(?:[^\r]*\r\n)?\r\n([^\r]*)").find(body)?.groupValues?.get(1) }
                 requests += buildJsonObject { put("path", "stt"); put("prompt", prompt); put("model", field("model")); put("language", field("language")) }
+                if (field("model") !in STT_ACCEPTED) return MockResponse.Builder().code(400)
+                    .body("""{"error":{"message":"The model `${field("model")}` is not supported by the /v1/audio/transcriptions endpoint.","code":"bad_request"}}""").build()
                 val text = body.substringAfter(TRANSCRIPT_MARKER, "").substringBefore("\r\n--").trim().ifEmpty { "فردا ساعت ده جلسه با کیان" }
                 ok(buildJsonObject { put("text", text) }.toString())
             }

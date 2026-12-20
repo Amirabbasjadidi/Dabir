@@ -285,7 +285,12 @@
     <string name="report_done_on_day">On the day</string>
     <string name="report_moved">Postponed</string>
     <string name="report_missed">Not done</string>
-    <string name="stt_note_default">Default; accurate for Persian and English</string>
+    <string name="stt_note_default">Default; fast and cheap, for Persian and English</string>
+    <string name="stt_note_accurate">More accurate, costs more</string>
+    <string name="stt_test">Test speech-to-text model</string>
+    <string name="stt_test_heard">The model works. It heard: “%1$s”</string>
+    <string name="stt_test_silent">The model works (the sample was silence, so nothing was heard).</string>
+    <string name="ai_stt_unsupported">This model is not supported for speech-to-text; choose another model from the list.</string>
     <string name="stt_note_fast">Whisper on Groq; fast and cheap</string>
     <string name="stt_note_scribe">ElevenLabs Scribe; accurate, costs more</string>
     <string name="stt_note_custom">A model you typed in earlier</string>
