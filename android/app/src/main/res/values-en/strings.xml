@@ -376,6 +376,7 @@
     <string name="tts_usage_none">No replies read aloud yet.</string>
     <string name="tts_usage_line">%1$s chars, %2$s min; %3$s from cache, %4$s failed</string>
     <string name="tts_usage_line_nocache">%1$s chars, %2$s min; %3$s failed</string>
+    <string name="tts_free_engine">%1$s — Free</string>
     <string name="tts_price">Price (toman)</string>
     <string name="tts_per_1000">per 1000 chars</string>
     <string name="tts_per_min">per minute</string>

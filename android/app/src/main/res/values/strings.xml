@@ -376,6 +376,7 @@
     <string name="tts_usage_none">هنوز جوابی با صدا خوانده نشده است.</string>
     <string name="tts_usage_line">%1$s نویسه، %2$s دقیقه؛ %3$s بار از حافظه، %4$s خطا</string>
     <string name="tts_usage_line_nocache">%1$s نویسه، %2$s دقیقه؛ %3$s خطا</string>
+    <string name="tts_free_engine">%1$s — رایگان</string>
     <string name="tts_price">قیمت (تومان)</string>
     <string name="tts_per_1000">هر ۱۰۰۰ نویسه</string>
     <string name="tts_per_min">هر دقیقه</string>
