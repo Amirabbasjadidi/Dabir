@@ -111,16 +111,15 @@ class Listener {
 }
 
 /**
- * Spoken replies. [say] suspends until the reply has been spoken (or [stop]). Order: the AI voice when [ai] returns
- * audio (Settings → AI voice); else the on-device Piper voice for the language; else the phone's own voice.
- */
-/**
  * Speaks replies: the chosen engine's audio ([ai]; null means "use the on-device voice"), and when that fails, once
- * Piper (then the phone's own voice) so the reply is still heard; [aiError] says why, for a small note on screen.
- * [onLocal] logs on-device speech (characters, length) for the usage screen.
+ * on the phone so the reply is still heard: Piper and tiny-ava ([offline]; null when it is not installed or was the
+ * engine that failed), in the order [offlineFirst] says, then the phone's own voice; [aiError] says why, for a small
+ * note on screen. [onLocal] logs Piper's speech (characters, length) for the usage screen.
  */
 class Speaker(context: Context, private val piper: (String) -> Piper, private val ai: suspend (text: String, lang: String) -> ByteArray?,
-              private val onLocal: (chars: Int, ms: Long) -> Unit = { _, _ -> }) {
+              private val onLocal: (chars: Int, ms: Long) -> Unit = { _, _ -> },
+              private val offline: suspend (text: String, lang: String) -> ByteArray? = { _, _ -> null },
+              private val offlineFirst: () -> Boolean = { false }) {
     private val appContext = context.applicationContext
     private var ready = false
     private var done: CompletableDeferred<Unit>? = null
@@ -145,8 +144,11 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
         try {
             val mp3 = try { ai(text, lang).also { aiError = null } } catch (e: CancellationException) { throw e } catch (e: Exception) { aiError = e; null }
             if (mp3 != null && play(mp3, d)) { d.await(); return true }
-            val ms = runCatching { piper(lang).speak(text) }.getOrDefault(0L)
+            val tinyFirst = offlineFirst()
+            if (tinyFirst && playOffline(text, lang, d)) return true
+            val ms = try { piper(lang).speak(text) } catch (e: CancellationException) { throw e } catch (_: Exception) { 0L }
             if (ms > 0) { onLocal(text.length, ms); withTimeoutOrNull(ms + 300) { d.await() }; return true }
+            if (!tinyFirst && playOffline(text, lang, d)) return true
             if (ready) {
                 val locale = Locale.forLanguageTag(lang)
                 if (tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
@@ -160,6 +162,12 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
         } catch (e: CancellationException) {
             stop(); throw e
         }
+    }
+
+    private suspend fun playOffline(text: String, lang: String, d: CompletableDeferred<Unit>): Boolean {
+        val audio = try { offline(text, lang) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return false
+        if (!play(audio, d)) return false
+        d.await(); return true
     }
 
     /** Plays audio (a voice sample in Settings) and returns when it is over. */

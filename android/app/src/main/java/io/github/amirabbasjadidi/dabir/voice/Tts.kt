@@ -17,8 +17,9 @@ data class TtsVoice(val id: String, val name: String, val nameFa: String? = null
 
 /**
  * The text-to-speech engines in AI settings, default first. Network engines return audio bytes (MP3 or WAV) that are
- * cached and played; [PIPER] is the on-device voice that the speaker plays itself and that every other engine falls
- * back to. Iranian services are "iran.<service>" (see [IranTts]).
+ * cached and played; [TINYAVA] runs on the phone but goes the same way (WAV). [PIPER] is the on-device voice that the
+ * speaker plays itself; when an engine fails, the speaker falls back to Piper or tiny-ava (AI settings). Iranian
+ * services are "iran.<service>" (see [IranTts]).
  */
 object Engines {
     const val GEMINI = "gemini"
@@ -26,10 +27,23 @@ object Engines {
     const val ELEVEN = "eleven"
     const val EDGE = "edge"
     const val IRAN = "iran"
+    const val TINYAVA = "tinyava"
     const val PIPER = "piper"
-    val ALL = listOf(GEMINI, OPENAI, ELEVEN, EDGE, IRAN, PIPER)
+    val ALL = listOf(GEMINI, OPENAI, ELEVEN, EDGE, IRAN, TINYAVA, PIPER)
+    /** The on-device engines, which a failed reply falls back to. */
+    val OFFLINE = listOf(PIPER, TINYAVA)
     /** Engines that go through the AI provider's key (the others need none, or their own). */
     val PROVIDER = setOf(GEMINI, OPENAI, ELEVEN)
+
+    /**
+     * The on-device engines to try, in order, once [engine] failed or had nothing to say: Piper chosen reads with Piper
+     * (tiny-ava if Piper is missing), tiny-ava chosen falls back to Piper, any other engine to [fallback] first.
+     */
+    fun fallbacks(engine: String, fallback: String): List<String> = when (engine) {
+        PIPER -> listOf(PIPER, TINYAVA)
+        TINYAVA -> listOf(PIPER)
+        else -> if (fallback == TINYAVA) listOf(TINYAVA, PIPER) else listOf(PIPER, TINYAVA)
+    }
 
     fun models(engine: String): List<String> = when (engine) {
         GEMINI -> listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts")
@@ -50,6 +64,10 @@ object Engines {
             "Aria" to "Aria", "Jenny" to "Jenny", "Guy" to "Guy").map { (n, id) -> TtsVoice("en-US-${id}Neural", n) },
     )
     private val PIPER_VOICE = listOf(TtsVoice("default", "Piper", "پایپر"))
+    private val TINYAVA_VOICES = mapOf(
+        "fa" to listOf(TtsVoice("parisa", "Parisa", "پریسا"), TtsVoice("mana", "Mana", "مانا")),
+        "en" to listOf(TtsVoice("maya", "Maya", "مایا")),
+    )
 
     fun voices(engine: String, lang: String, custom: List<Voice> = emptyList(), httpVoices: List<String> = emptyList()): List<TtsVoice> {
         val l = if (lang == "fa") "fa" else "en"
@@ -58,6 +76,7 @@ object Engines {
             engine == OPENAI -> OPENAI_VOICES
             engine == ELEVEN -> Voices.forLang(l, custom).filter { it.eleven }.map { TtsVoice(it.id, it.name, it.nameFa) }
             engine == EDGE -> EDGE_VOICES.getValue(l)
+            engine == TINYAVA -> TINYAVA_VOICES.getValue(l)
             engine == "$IRAN.${IranTts.CUSTOM}" -> httpVoices.ifEmpty { listOf("") }.map { TtsVoice(it, it.ifEmpty { "—" }) }
             engine.startsWith("$IRAN.") -> IranTts.service(engine.removePrefix("$IRAN."))?.voices ?: emptyList()
             else -> PIPER_VOICE
@@ -75,6 +94,11 @@ fun interface TtsUsageSink {
     suspend fun record(u: TtsUsage)
 }
 
+/** An on-device engine that makes WAV like the network ones (tiny-ava). */
+fun interface LocalTts {
+    suspend fun wav(text: String, voice: String, lang: String): ByteArray
+}
+
 /**
  * Audio for the network engines, through an on-disk cache. Every call is logged to [usage]; failures of the engines
  * that do not go through [Provider] (which logs its own) also go to [debug]. Throws [ProviderException].
@@ -87,6 +111,7 @@ class Tts(
     private val usage: TtsUsageSink,
     private val debug: DebugSink,
     private val timeoutMs: Long = 45_000,
+    private val tinyAva: LocalTts = LocalTts { _, _, _ -> throw ProviderException(ProviderException.Kind.NOT_CONFIGURED) },
 ) {
     suspend fun audio(text: String, c: TtsChoice): ByteArray {
         val key = AudioCache.key(text, c.engine, c.model, c.voice)
@@ -109,7 +134,11 @@ class Tts(
         }
     }
 
-    private fun endpointOf(c: TtsChoice) = if (c.engine == Engines.EDGE) EdgeTts.WSS_URL else iran.endpoint(c.engine.substringAfter('.'))
+    private fun endpointOf(c: TtsChoice) = when (c.engine) {
+        Engines.EDGE -> EdgeTts.WSS_URL
+        Engines.TINYAVA -> "on-device"
+        else -> iran.endpoint(c.engine.substringAfter('.'))
+    }
 
     private suspend fun synthesize(text: String, c: TtsChoice): ByteArray = when {
         c.engine == Engines.GEMINI -> provider.geminiSpeech(text, c.model, c.voice, c.lang)
@@ -118,6 +147,7 @@ class Tts(
         c.engine == Engines.EDGE -> try { edge.synthesize(text, c.voice) } catch (e: IOException) {
             throw ProviderException(ProviderException.Kind.NETWORK, 0, "edge", e.message.orEmpty())
         }
+        c.engine == Engines.TINYAVA -> tinyAva.wav(text, c.voice, c.lang)
         c.engine.startsWith("${Engines.IRAN}.") -> iran.synthesize(c.engine.substringAfter('.'), text, c.voice)
         else -> throw ProviderException(ProviderException.Kind.NOT_CONFIGURED)
     }

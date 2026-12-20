@@ -28,6 +28,8 @@ class Prefs(context: Context) {
         val iranService: String, val httpTts: String,
         /** Spoken-reply cache size in MB, and each engine's price as "<toman>|chars" (per 1000 characters) or "<toman>|min". */
         val ttsCacheMb: Int, val ttsPrices: Map<String, String>,
+        /** The on-device engine a failed reply falls back to first ("piper" or "tinyava"; the other comes next). */
+        val ttsFallback: String,
         /** The alarm sound (a ringtone URI); empty = the phone's default alarm. */
         val alarmSound: String,
     ) {
@@ -84,6 +86,7 @@ class Prefs(context: Context) {
         iranService = sp.getString("tts_iran", "")!!,
         httpTts = sp.getString("tts_http", "")!!,
         ttsCacheMb = sp.getInt("tts_cache_mb", 50),
+        ttsFallback = sp.getString("tts_fallback", "piper")!!,
         ttsPrices = sp.all.keys.filter { it.startsWith("tts_price_") }.associate { it.removePrefix("tts_price_") to sp.getString(it, "")!! },
         alarmSound = sp.getString("alarmSound", "")!!,
     )
@@ -105,6 +108,7 @@ class Prefs(context: Context) {
     fun setIranService(id: String) = update { putString("tts_iran", id) }
     fun setHttpTts(json: String) = update { putString("tts_http", json) }
     fun setTtsCacheMb(mb: Int) = update { putInt("tts_cache_mb", mb.coerceIn(5, 2000)) }
+    fun setTtsFallback(engine: String) = update { putString("tts_fallback", engine) }
     fun setTtsPrice(engine: String, value: String) = update { putString("tts_price_$engine", value) }
     fun setCustomVoices(v: List<Voice>) = update { putString("customVoices", Voices.encode(v)) }
     fun setAlarmSound(uri: String) = update { putString("alarmSound", uri) }

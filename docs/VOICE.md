@@ -101,3 +101,26 @@ All are compatible with Dabir's GPL-3.0. Voices without a clear licence are not 
 sherpa-onnx 2.x no longer phonemizes Piper voices on its own (it reports "no frontend available"); 1.13.8, the last
 1.x release, does. The build pins 1.13.8 and checks the AAR's SHA-256. Revisit when 2.x documents a Piper
 frontend again.
+
+## tiny-ava (v1.8.0)
+
+`voice/TinyAva.kt` runs [tiny-ava v2](https://huggingface.co/mehdi-hf/tiny-ava) (Mehdi Allahyari / OncillaAI, CC BY
+4.0) with ONNX Runtime, the way the author's Android app does it (`android-app/.../TinyAvaEngine.kt` in
+[mallahyari/tiny-ava](https://github.com/mallahyari/tiny-ava)): sentences are split, each is split into Persian and
+English parts; Persian goes through the author's normaliser (numbers in words, Arabic letters folded, fatha, kasra,
+damma and shadda kept) and the persian-g2p-tiny ByT5 phonemiser, English through the tiny-voca lexicon; the model's
+speakers are Parisa (0) and Mana (2) for Persian and Maya (3) for English. The text front end is ported in
+`voice/tinyava/` (Apache-2.0); speed 1, the author's pitch range (1.05). Output is 24 kHz WAV, which goes through the
+same cache and usage log as the network engines. `OfflineVoiceTest` (emulator, skipped unless installed) checks it
+against the author's recording of their sample sentence: same length (4.66 s) and the same loudness curve.
+
+The files (tiny-ava-v2.onnx, the two g2p ONNX files, lexicon_en.tsv, NOTICE.txt) are unmodified copies from the
+author's repository, zipped as `dabir-voice-tinyava-v2.zip` on release `voice-tinyava-1`, SHA-256
+`38be0ce3be938d9a2d33aa1a6862dd0dbb0cbee894d92d0f0b40177abc7949cf` (about 40 MB).
+
+**One ONNX Runtime.** tiny-ava needs ONNX Runtime's Java API (onnxruntime-android 1.28.0). sherpa-onnx 1.13.8 carries
+its own build of 1.28.2 whose C API symbol is tagged `VERS_1.28.2` (the official one `VERS_1.28.0`; same C API version
+28), and it lacks a symbol the Java binding needs, so the two cannot share it. The build therefore makes
+`libs/sherpa-onnx-1.13.8-ort-1.28.0.aar` from the pinned AAR: its `libonnxruntime.so` left out and its JNI library's
+needed version renamed to `VERS_1.28.0` (`OrtGetApiBase` is the only ONNX Runtime symbol it imports). Piper then runs on
+the official runtime; `OfflineVoiceTest` checks both voices.

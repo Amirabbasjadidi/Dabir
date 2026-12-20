@@ -55,8 +55,22 @@ import kotlin.math.roundToLong
 private val ENGINE_TEXT = mapOf(
     Engines.GEMINI to (R.string.tts_gemini to R.string.tts_gemini_note), Engines.OPENAI to (R.string.tts_openai to R.string.tts_openai_note),
     Engines.ELEVEN to (R.string.tts_eleven to R.string.tts_eleven_note), Engines.EDGE to (R.string.tts_edge to R.string.tts_edge_note),
-    Engines.IRAN to (R.string.tts_iran to R.string.tts_iran_note), Engines.PIPER to (R.string.tts_piper to R.string.tts_piper_note),
+    Engines.IRAN to (R.string.tts_iran to R.string.tts_iran_note), Engines.TINYAVA to (R.string.tts_tinyava to R.string.tts_tinyava_note),
+    Engines.PIPER to (R.string.tts_piper to R.string.tts_piper_note),
 )
+
+/** Where tiny-ava's model is published; its licence (CC BY 4.0) asks for the author's name and this link. */
+const val TINYAVA_MODEL_URL = "https://huggingface.co/mehdi-hf/tiny-ava"
+
+/** tiny-ava's attribution: the author, the licence and a link to the model. */
+@Composable
+fun TinyAvaCredit() {
+    val context = LocalContext.current
+    Text(stringResource(R.string.tinyava_credit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TINYAVA_MODEL_URL))) } }) {
+        Text(stringResource(R.string.tinyava_model))
+    }
+}
 
 /** An engine's name for lists ("iran.avasho" → the service's name). */
 @Composable
@@ -91,6 +105,8 @@ fun VoiceChoice(app: DabirApp) {
         Option(e, stringResource(name), stringResource(note))
     }, engine, { app.prefs.setTtsEngine(it); message = null })
     if (engine in Engines.PROVIDER && !keySet) Text(stringResource(R.string.tts_needs_ai), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error)
+    if (engine == Engines.TINYAVA && !app.tinyAva.installed) Text(stringResource(R.string.tts_tinyava_missing), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error)
 
     if (engine == Engines.IRAN) IranServiceSettings(app, p.iranService.ifEmpty { IranTts.AVASHO }, p.persian)
@@ -128,7 +144,15 @@ fun VoiceChoice(app: DabirApp) {
         color = MaterialTheme.colorScheme.error) }
 
     SectionTitle(stringResource(R.string.tts_offline))
+    Picker(stringResource(R.string.tts_fallback), Engines.OFFLINE.map { e ->
+        val (name, note) = ENGINE_TEXT.getValue(e)
+        Option(e, stringResource(name), stringResource(note))
+    }, p.ttsFallback, { app.prefs.setTtsFallback(it) })
+    Text(stringResource(R.string.tts_piper), style = MaterialTheme.typography.titleSmall)
     VoiceSection(app)
+    Text(stringResource(R.string.tts_tinyava), style = MaterialTheme.typography.titleSmall)
+    VoiceSection(app, app.tinyAva, R.string.tinyava_ready, R.string.tinyava_missing, R.string.tinyava_download)
+    TinyAvaCredit()
     AudioCacheSettings(app, p.ttsCacheMb, p.persian, testing)
 
     if (adding) AddVoiceDialog(onAdd = { v ->

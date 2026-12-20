@@ -34,6 +34,8 @@ import io.github.amirabbasjadidi.dabir.voice.Engines
 import io.github.amirabbasjadidi.dabir.voice.HttpTtsConfig
 import io.github.amirabbasjadidi.dabir.voice.IranTts
 import io.github.amirabbasjadidi.dabir.voice.Speaker
+import io.github.amirabbasjadidi.dabir.voice.TinyAva
+import io.github.amirabbasjadidi.dabir.voice.VoicePack
 import io.github.amirabbasjadidi.dabir.voice.Tts
 import io.github.amirabbasjadidi.dabir.voice.TtsChoice
 import io.github.amirabbasjadidi.dabir.voice.TtsUsage
@@ -58,11 +60,16 @@ class DabirApp : Application() {
     private val voices by lazy { mapOf("fa" to Piper(this, "fa"), "en" to Piper(this, "en")) }
     /** The on-device voice for [lang]. */
     fun piper(lang: String): Piper = voices.getValue(if (lang == "fa") "fa" else "en")
+    /** The offline tiny-ava voice (Persian and English), a download. */
+    val tinyAva by lazy { TinyAva(this) }
+    /** A downloadable voice by its [VoicePack.key] (for the download service). */
+    fun voicePack(key: String): VoicePack = if (key == Engines.TINYAVA) tinyAva else piper(key)
 
     /** Spoken replies already made, on disk (AI settings → Voice → cache). */
     val audioCache by lazy { AudioCache(File(cacheDir, "tts"), { prefs.state.value.ttsCacheMb * 1_048_576L }) }
     val tts by lazy {
-        Tts(ai, EdgeTts(), IranTts({ secrets.get(it) }, { HttpTtsConfig.decode(prefs.state.value.httpTts) }), audioCache, RoomTtsUsage(db.tasks()), debug)
+        Tts(ai, EdgeTts(), IranTts({ secrets.get(it) }, { HttpTtsConfig.decode(prefs.state.value.httpTts) }), audioCache, RoomTtsUsage(db.tasks()), debug,
+            tinyAva = { text, voice, lang -> tinyAva.wav(text, voice, lang) })
     }
 
     /** The engine, model and voice chosen for [lang] ([engine] "iran" resolves to the chosen Iranian service). */
@@ -78,11 +85,13 @@ class DabirApp : Application() {
     }
 
     /**
-     * The reply's audio from the chosen engine, or null for the on-device voice (Piper chosen, or a provider engine
-     * with no AI key yet: a new install speaks offline until a key is set). Throws [ProviderException] on failures.
+     * The reply's audio from the chosen engine, or null for the on-device voice (Piper chosen, tiny-ava not downloaded,
+     * or a provider engine with no AI key yet: a new install speaks offline until a key is set). Throws
+     * [ProviderException] on failures.
      */
     suspend fun speech(text: String, lang: String, choice: TtsChoice = ttsChoice(lang)): ByteArray? {
         if (choice.engine == Engines.PIPER) return null
+        if (choice.engine == Engines.TINYAVA && !tinyAva.installed) return null
         if (choice.engine in Engines.PROVIDER && !ai.configured) return null
         return tts.audio(text, choice)
     }
@@ -103,9 +112,15 @@ class DabirApp : Application() {
         briefs.schedule()
     }
 
-    fun speaker(context: Context) = Speaker(context, ::piper, { t, l -> speech(t, l) }) { chars, ms ->
+    fun speaker(context: Context) = Speaker(context, ::piper, { t, l -> speech(t, l) }, { chars, ms ->
         scope.launch { RoomTtsUsage(db.tasks()).record(TtsUsage(Engines.PIPER, "", chars, ms, cached = false, ok = true)) }
-    }
+    }, offline = { t, l -> tinyAvaFallback(t, l) }, offlineFirst = { fallbacks().first() == Engines.TINYAVA })
+
+    private fun fallbacks() = prefs.state.value.let { Engines.fallbacks(it.ttsEngine, it.ttsFallback) }
+
+    /** tiny-ava's audio for a reply the chosen engine did not speak, unless tiny-ava is missing or was that engine. */
+    private suspend fun tinyAvaFallback(text: String, lang: String): ByteArray? =
+        if (Engines.TINYAVA !in fallbacks() || !tinyAva.installed) null else tts.audio(text, ttsChoice(lang, Engines.TINYAVA))
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {

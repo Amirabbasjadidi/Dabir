@@ -65,13 +65,14 @@ Choose in **Settings → AI settings → Voice of replies**. Each engine has its
 | **ElevenLabs** via AvalAI | Highest quality; add any voice by its link | Very expensive |
 | **Edge** (Microsoft read-aloud) | Free, no key; Persian Dilara and Farid, several English voices | Unofficial: may stop working at any time |
 | **Iranian services** | Persian voices from Iranian companies, rial pricing | Each needs its own account and API key |
+| **tiny-ava** (offline) | Free, offline, light (40 MB); Persian voices Parisa and Mana, English voice Maya | Small model: less natural than the AI voices |
 | **Piper** (offline) | Free, works without internet, private | The Persian voice sounds weak; 67 MB (Persian) or 36 MB (English) download |
 
-When the chosen engine fails (an error, out of credit, a timeout), that reply is read once with Piper (or the
-phone's own voice if Piper isn't downloaded), with a small note. Emoji are never read aloud.
+When the chosen engine fails (an error, out of credit, a timeout), that reply is read once on the phone with Piper or
+tiny-ava (you choose which comes first; then the phone's own voice), with a small note. Emoji are never read aloud.
 
-**On-device Pocket-TTS for Persian is not included yet.** The only available model needs a separate runtime, about
-150 MB, and is licensed for non-commercial use only.
+**tiny-ava** (offline, free, light; Persian and English) is a 40 MB download. Powered by tiny-ava (Mehdi Allahyari /
+OncillaAI), [model](https://huggingface.co/mehdi-hf/tiny-ava), CC BY 4.0.
 
 ### Iranian services
 
