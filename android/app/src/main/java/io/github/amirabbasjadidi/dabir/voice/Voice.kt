@@ -9,6 +9,7 @@ import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import io.github.amirabbasjadidi.dabir.core.Emoji
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -131,8 +132,9 @@ class Speaker(context: Context, private val piper: (String) -> Piper, private va
         private set
 
     /** Speaks [text] and returns when it is over; false when nothing could speak (the reply is on screen anyway). */
-    suspend fun say(text: String, lang: String): Boolean {
+    suspend fun say(reply: String, lang: String): Boolean {
         stop()
+        val text = Emoji.strip(reply).ifEmpty { return false }
         val d = CompletableDeferred<Unit>().also { done = it }
         try {
             val mp3 = try { ai(text, lang).also { aiError = null } } catch (e: CancellationException) { throw e } catch (e: Exception) { aiError = e; null }
