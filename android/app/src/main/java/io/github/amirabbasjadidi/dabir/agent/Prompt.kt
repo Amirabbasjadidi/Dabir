@@ -57,6 +57,7 @@ Rules:
 - Do every command in a sentence.
 - A "follow-up" is a promise someone else made (add_followup). Ideas go to add_idea. Assigning work to colleagues is not supported.
 - Always finish with a short reply that reads well aloud (no tables, no markdown). Answer "what's left?" in sentences.
+- Never use emoji or pictographic symbols in replies; plain words only, since replies are read aloud.
 - Tone: {tone}
 {mode_note}"""
 
