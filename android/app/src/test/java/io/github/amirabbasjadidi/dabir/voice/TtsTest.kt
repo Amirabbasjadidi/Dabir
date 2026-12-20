@@ -145,7 +145,15 @@ class TtsTest {
         assertEquals(14, Engines.voices("iran.avasho", "fa").size)
         assertEquals(listOf("a", "b"), Engines.voices("iran.custom", "fa", httpVoices = listOf("a", "b")).map { it.id })
         assertEquals("gemini-3.8-flash-lite-tts", Engines.models(Engines.GEMINI).first())
-        assertEquals("gpt-audio-mini", Engines.models(Engines.OPENAI).first())
+        assertEquals(listOf("gpt-audio-1.5"), Engines.models(Engines.OPENAI)) // gpt-audio-mini was removed in v1.9.0
+        // Foreign voices keep their own name in both languages, with a description in the app's language.
+        val marin = Engines.voices(Engines.OPENAI, "fa").first()
+        assertEquals("Marin, female, warm", marin.label("en")); assertEquals("Marin، زن، گرم", marin.label("fa"))
+        assertEquals("Dilara، زن، فارسی", Engines.voices(Engines.EDGE, "fa").first().label("fa"))
+        assertEquals("Kore, female, firm", Engines.voices(Engines.GEMINI, "en").first().label("en"))
+        assertEquals("Aylin، زن، فارسی", Engines.voices(Engines.ELEVEN, "fa").first().label("fa"))
+        assertEquals("Talia, female", Engines.voices(Engines.ELEVEN, "en").first().label("en"))
+        assertEquals("پریسا", Engines.voices(Engines.TINYAVA, "fa").first().label("fa")) // own names stay
         assertEquals(Engines.GEMINI, Engines.ALL.first())
     }
 

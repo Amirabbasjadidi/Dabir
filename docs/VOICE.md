@@ -24,7 +24,7 @@ an audio chat completion with `gpt-audio-1.5`, because AvalAI's `/audio/speech` 
 Built in: the user's Persian ElevenLabs voices (Aylin, Peyman, Aran, studio man) and ElevenLabs "Infinity"
 voices for English (the old default voices expire on 2026-12-31). Any ElevenLabs voice can be added by its link or
 id. On 2026-12-19 every built-in voice worked through AvalAI except Mitra (HTTP 503 with every model), so Mitra was removed in v1.6.0;
-a user who had picked it falls back to the default voice. OpenAI marin and cedar are shown as مارینا and سدریک in Persian. When an AI
+a user who had picked it falls back to the default voice. Since v1.9.0 every foreign voice (Gemini, OpenAI, ElevenLabs, Edge) is shown by its own Latin name in both languages with a short description in the app's language ("Marin, female, warm" / "Marin، زن، گرم"); Iranian services and tiny-ava keep their own names. When an AI
 voice fails, the device voice reads the reply.
 
 **Device voices**, tried in order:
