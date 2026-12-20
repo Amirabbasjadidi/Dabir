@@ -11,7 +11,7 @@ data class AiConfig(
     val mainModel: String = "gpt-6-luna",
     val fallbackModel: String = "gpt-6.1-sol",
     val thinkModel: String = "gpt-6.1-sol",
-    val sttModel: String = "gpt-4o-mini-transcribe",
+    val sttModel: String = STT_MODELS.first(),
     val visionModel: String = "gpt-6-luna", // reads images on AvalAI (checked 2026-12-18); "Test photo reading" checks others
     /** Text to speech for the AI voices: OpenAI voices (marin, cedar) and ElevenLabs voices use different models. */
     val ttsModel: String = "gpt-audio-1.5",
@@ -21,6 +21,10 @@ data class AiConfig(
 ) {
     companion object {
         const val DEFAULT_BASE_URL = "https://api.avalai.ir/v1"
+        /** Speech-to-text models offered in AI settings, default first. */
+        val STT_MODELS = listOf("gpt-transcribe", "groq.whisper-large-v3-turbo", "scribe_v3")
+        /** The default before v1.7.0; a saved copy of it (Save writes every field) follows the new default. */
+        const val OLD_STT_DEFAULT = "gpt-4o-mini-transcribe"
     }
 }
 
@@ -33,7 +37,7 @@ class AiSettings(context: Context) {
         AiConfig(
             baseUrl = sp.getString("baseUrl", d.baseUrl)!!, mainModel = sp.getString("mainModel", d.mainModel)!!,
             fallbackModel = sp.getString("fallbackModel", d.fallbackModel)!!, thinkModel = sp.getString("thinkModel", d.thinkModel)!!,
-            sttModel = sp.getString("sttModel", d.sttModel)!!, visionModel = sp.getString("visionModel", d.visionModel)!!,
+            sttModel = sp.getString("sttModel", d.sttModel)!!.let { if (it == AiConfig.OLD_STT_DEFAULT) d.sttModel else it }, visionModel = sp.getString("visionModel", d.visionModel)!!,
             ttsModel = sp.getString("ttsModel", d.ttsModel)!!, elevenModel = sp.getString("elevenModel", d.elevenModel)!!,
             timeoutSec = sp.getInt("timeoutSec", d.timeoutSec), fallbackAfterSec = sp.getInt("fallbackAfterSec", d.fallbackAfterSec),
         )
