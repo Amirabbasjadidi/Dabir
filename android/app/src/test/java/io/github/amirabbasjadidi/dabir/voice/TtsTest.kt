@@ -40,6 +40,17 @@ class TtsTest {
         assertNotEquals(AudioCache.key("hi", "gemini", "a", "Kore"), AudioCache.key("hi", "gemini", "b", "Kore"))
     }
 
+    /** pertts's amir sits next to ganji_adabi, which stays the default and keeps its old folder (no re-download). */
+    @Test fun persianPiperVoices() {
+        assertEquals(listOf("fa", "fa-amir"), Piper.PERSIAN)
+        assertTrue(Piper.PERSIAN.all { it in Piper.SOURCES })
+        assertEquals("current", Piper.dirName("fa"))
+        assertEquals("fa-amir", Piper.dirName("fa-amir"))
+        val (url, sha) = Piper.SOURCES.getValue("fa-amir")
+        assertTrue(url.startsWith("https://github.com/Amirabbasjadidi/Dabir/releases/download/"))
+        assertTrue(sha.matches(Regex("[0-9a-f]{64}")))
+    }
+
     /** The key is made from the text that goes to the engine: tiny-ava's short-vowel marks make other audio. */
     @Test fun cacheKeyKeepsDiacritics() {
         assertNotEquals(AudioCache.key("گُل", "tinyava", "", "parisa"), AudioCache.key("گل", "tinyava", "", "parisa"))

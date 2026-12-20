@@ -322,6 +322,7 @@
     <string name="tts_needs_ai">این موتور با کلید هوش مصنوعی کار می‌کند؛ تا کلید ذخیره نشده، صدای آفلاین می‌خواند.</string>
     <string name="tts_model">مدل</string>
     <string name="tts_voice">صدا</string>
+    <string name="tts_testing">در حال ساختن نمونه…</string>
     <string name="tts_test">آزمایش صدا</string>
     <string name="tts_service">سرویس</string>
     <string name="tts_custom">سفارشی</string>
@@ -352,6 +353,11 @@
     <string name="tinyava_download">دریافت تاینی‌آوا (حدود ۴۰ مگابایت)</string>
     <string name="tinyava_credit">تاینی‌آوا: مدل مهدی اللهیاری (OncillaAI)، با مجوز CC BY 4.0</string>
     <string name="tinyava_model">صفحهٔ مدل تاینی‌آوا</string>
+    <string name="piper_fa_voice">صدای فارسی پایپر</string>
+    <string name="piper_ganji">گنجی (پیش‌فرض)</string>
+    <string name="piper_ganji_note">همان صدایی که دبیر تا حالا داشت</string>
+    <string name="piper_amir">امیر (pertts)</string>
+    <string name="piper_amir_note">از datacula/pertts، مجوز MIT؛ دانلود جدا (حدود ۶۷ مگابایت)</string>
     <string name="tts_offline">صدای آفلاین (پشتیبان همهٔ موتورها)</string>
     <string name="tts_cache">حافظهٔ صداها</string>
     <string name="tts_cache_used">%1$s از %2$s مگابایت پر است.</string>

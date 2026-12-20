@@ -179,7 +179,7 @@ fun AssistantSection(onAi: () -> Unit) {
 /** The on-device voice for the app's language: ready, or download it (pinned checksum) / import a voice zip from a file. */
 @Composable
 fun VoiceSection(app: DabirApp, pack: VoicePack? = null, ready: Int = R.string.voice_ready, missing: Int = R.string.voice_missing,
-                 downloadLabel: Int = R.string.voice_download) {
+                 downloadLabel: Int = R.string.voice_download, test: (suspend () -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val state by VoiceDownloadService.state.collectAsState()
@@ -222,6 +222,9 @@ fun VoiceSection(app: DabirApp, pack: VoicePack? = null, ready: Int = R.string.v
         }
         installed -> Column {
             Text(stringResource(ready), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (test != null) OutlinedButton(onClick = { work(R.string.tts_testing) { test(); null } }) {
+                Ic(R.drawable.ic_play, null, size = 18); Text(stringResource(R.string.tts_test), Modifier.padding(start = Dimens.space1))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                 TextButton(onClick = { save.launch("dabir-voice-${piper.key}.zip") }) { Text(stringResource(R.string.voice_export)) }
                 TextButton(onClick = { message = null; scope.launch { piper.remove(); installed = false } }) { Text(stringResource(R.string.voice_remove)) }

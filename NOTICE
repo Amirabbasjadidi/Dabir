@@ -15,4 +15,8 @@ tiny-ava (offline voice, downloaded on request, not in the APK)
   The text front end in android/app/src/main/java/io/github/amirabbasjadidi/dabir/voice/tinyava/ is ported from
   https://github.com/mallahyari/tiny-ava (Apache-2.0, Copyright Mehdi Allahyari / OncillaAI).
 
+pertts (second Persian Piper voice, "Amir", downloaded on request, not in the APK)
+  fa_IR-amir-medium by datacula, https://huggingface.co/datacula/pertts, MIT licence; trained on a CC0 dataset,
+  fine-tuned from the Piper lessac checkpoint. Used unmodified, in the sherpa-onnx packaging (Apache-2.0).
+
 ONNX Runtime (in the APK): Copyright (c) Microsoft Corporation, MIT licence, https://github.com/microsoft/onnxruntime

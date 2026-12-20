@@ -2,6 +2,7 @@ package io.github.amirabbasjadidi.dabir
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.amirabbasjadidi.dabir.voice.Piper
 import io.github.amirabbasjadidi.dabir.voice.Audio
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -31,10 +32,13 @@ class OfflineVoiceTest {
         assertTrue(Audio.durationMs(en) in 1000..4000)
     }
 
+    /** Every installed Persian Piper voice (ganji_adabi, pertts amir) speaks on the shared runtime. */
     @Test fun piperSpeaksOnTheSharedRuntime() = runBlocking {
-        val piper = app.piper("fa")
-        assumeTrue(piper.installed)
-        val (samples, rate) = piper.synthesize("سلام، حال شما چطور است؟")!!
-        assertTrue(samples.size > rate) // over a second of audio
+        val voices = Piper.PERSIAN.map { app.voicePack(it) as Piper }.filter { it.installed }
+        assumeTrue(voices.isNotEmpty())
+        for (piper in voices) {
+            val (samples, rate) = piper.synthesize("سلام، حال شما چطور است؟")!!
+            assertTrue(piper.key, samples.size > rate) // over a second of audio
+        }
     }
 }

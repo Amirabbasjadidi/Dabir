@@ -57,13 +57,13 @@ class DabirApp : Application() {
     val debug by lazy { DebugLog(java.io.File(filesDir, "debug-log.json"), getSharedPreferences("debug", MODE_PRIVATE)).also { d ->
         d.secrets = { secrets.all() }
     } }
-    private val voices by lazy { mapOf("fa" to Piper(this, "fa"), "en" to Piper(this, "en")) }
-    /** The on-device voice for [lang]. */
-    fun piper(lang: String): Piper = voices.getValue(if (lang == "fa") "fa" else "en")
+    private val voices by lazy { Piper.SOURCES.keys.associateWith { Piper(this, it) } }
+    /** The on-device voice for [lang]: for Persian, the one chosen in AI settings. */
+    fun piper(lang: String): Piper = voices.getValue(if (lang == "fa") prefs.state.value.piperFa.takeIf { it in Piper.PERSIAN } ?: "fa" else "en")
     /** The offline tiny-ava voice (Persian and English), a download. */
     val tinyAva by lazy { TinyAva(this) }
     /** A downloadable voice by its [VoicePack.key] (for the download service). */
-    fun voicePack(key: String): VoicePack = if (key == Engines.TINYAVA) tinyAva else piper(key)
+    fun voicePack(key: String): VoicePack = if (key == Engines.TINYAVA) tinyAva else voices.getValue(key)
 
     /** Spoken replies already made, on disk (AI settings → Voice → cache). */
     val audioCache by lazy { AudioCache(File(cacheDir, "tts"), { prefs.state.value.ttsCacheMb * 1_048_576L }) }
