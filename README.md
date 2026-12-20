@@ -66,13 +66,32 @@ Choose in **Settings → AI settings → Voice of replies**. Each engine has its
 | **Edge** (Microsoft read-aloud) | Free, no key; Persian Dilara and Farid, several English voices | Unofficial: may stop working at any time |
 | **Iranian services** | Persian voices from Iranian companies, rial pricing | Each needs its own account and API key |
 | **tiny-ava** (offline) | Free, offline, light (40 MB); Persian voices Parisa and Mana, English voice Maya | Small model: less natural than the AI voices |
-| **Piper** (offline) | Free, works without internet, private | The Persian voice sounds weak; 67 MB (Persian) or 36 MB (English) download |
+| **Piper** (offline) | Free, works without internet, private; two Persian voices (Ganji, the default, and Amir from pertts) | The Persian voices sound flat; 67 MB per Persian voice, 36 MB (English) |
 
 When the chosen engine fails (an error, out of credit, a timeout), that reply is read once on the phone with Piper or
 tiny-ava (you choose which comes first; then the phone's own voice), with a small note. Emoji are never read aloud.
 
-**tiny-ava** (offline, free, light; Persian and English) is a 40 MB download. Powered by tiny-ava (Mehdi Allahyari /
-OncillaAI), [model](https://huggingface.co/mehdi-hf/tiny-ava), CC BY 4.0.
+### Offline voices
+
+Both are downloaded on request (Settings → AI settings → Offline voice), with progress, and can be deleted, saved to a
+file or imported from one. Each has a **Test voice** button.
+
+- **tiny-ava**: offline, free, light; Persian and English. Voices: **Parisa** and **Mana** (Persian), **Maya**
+  (English). About 40 MB. Powered by tiny-ava (Mehdi Allahyari / OncillaAI):
+  [model](https://huggingface.co/mehdi-hf/tiny-ava), CC BY 4.0. Its Persian phonemiser is
+  [persian-g2p-tiny](https://huggingface.co/mehdi-hf/persian-g2p-tiny) (MIT), and the text preparation is ported from
+  the author's app ([mallahyari/tiny-ava](https://github.com/mallahyari/tiny-ava), Apache-2.0).
+- **Diacritics (اعراب) with tiny-ava:** while tiny-ava reads the replies, the AI is asked to put short-vowel marks
+  (fatha, kasra, damma, shadda) on words that could be misread: words with several readings, the ezafe kasra and names.
+  The voice gets the marked text, so it pronounces them right; the chat shows the text without marks. This is part of
+  the same request (no extra cost), and nothing changes with any other engine.
+- **Piper**: two Persian voices to choose from, **Ganji** (the default) and **Amir** from
+  [datacula/pertts](https://huggingface.co/datacula/pertts) (MIT; trained on a CC0 dataset), and an English voice. About
+  67 MB per Persian voice and 36 MB for English.
+
+**Why not Pocket-TTS?** It was planned for on-device Persian. It was dropped: the only Persian model is licensed for
+non-commercial use only, which does not fit an app released under the GPL, and it needs its own runtime of about 150 MB.
+tiny-ava does the same job in about 40 MB under CC BY 4.0.
 
 ### Iranian services
 
@@ -146,4 +165,4 @@ See [docs/TESTING.md](docs/TESTING.md), [docs/AGENT.md](docs/AGENT.md) and [docs
 ## License
 
 Copyright (c) 2026 Amirabbasjadidi. Released under the [GNU GPL v3.0](LICENSE).
-Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE).
