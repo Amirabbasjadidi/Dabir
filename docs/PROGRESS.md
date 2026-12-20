@@ -22,7 +22,7 @@ Android parts are kept.
 | 16 | Voice chat screen (hands-free, asks then acts), AI reply voices (ElevenLabs, OpenAI), custom ElevenLabs voices; v1.4.0 | done (PR #20), v1.4.0 released; the owner tried it on the phone (samples work; Mitra gets 503 from AvalAI) |
 | 17 | Photo chat (typed or by voice, asks then acts), Persian names for Marin/Cedar; v1.5.0 | done (PR #22), v1.5.0 released; photo chat not yet tried with a real key and photo |
 | 18 | Alarm reminders (ringtone, snooze, several per task), multi-select bulk changes, on-time statistics, backup/restore, update-check fix, Mitra removed; v1.6.0 | done (PR #24), v1.6.0 released; checked on the emulator (alarm rang on the lock screen and again in DND after snooze, bulk done, stats, backup and restore), not yet on a real phone |
-| 20 | v1.8.0: tiny-ava offline engine (replaces the Pocket-TTS plan), diacritics for tiny-ava, pertts Persian Piper voice | in progress |
+| 20 | v1.8.0: tiny-ava offline engine (replaces the Pocket-TTS plan), diacritics for tiny-ava, pertts Persian Piper voice, README and release notes | PRs #34–#37 merged; release v1.8.0 tagged |
 | 19 | v1.7.0: no emoji, STT model dropdown, debug mode, TTS engines (Gemini, OpenAI audio, ElevenLabs, Edge, Avasho, Ariana, Talkbot, custom HTTP, Piper) with fallback, audio cache, usage and cost, full-screen chat, About; Pocket-TTS Farsi not done (see PR #29) | done (PRs #26 to #32), v1.7.0 released; Edge checked live on the emulator, the other engines only against mocks (no real keys) |
 
 ## Local environment notes
