@@ -106,6 +106,7 @@ fun VoiceMode(app: DabirApp, image: ByteArray? = null, conversation: String? = n
     var muted by remember { mutableStateOf(false) }
     var heard by remember { mutableStateOf("") }
     var reply by remember { mutableStateOf("") }
+    var spoken by remember { mutableStateOf("") } // the reply as read aloud (with tiny-ava's short-vowel marks)
     var note by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf<ProviderException?>(null) }
     var conversation by remember { mutableStateOf(conversation) }
@@ -143,18 +144,18 @@ fun VoiceMode(app: DabirApp, image: ByteArray? = null, conversation: String? = n
             try {
                 val text = app.ai.transcribe(audio, "voice.wav", "audio/wav", p.lang, p.vocabulary.joinToString("، "))
                 if (text.isBlank()) continue
-                heard = text; reply = ""
+                heard = text; reply = ""; spoken = ""
                 val r = app.agent.run(text, "talk", conversation, image)
                 conversation = r.conversationId
                 onTurn(r.conversationId, text, r.reply, r.undo)
-                reply = r.reply
+                reply = r.reply; spoken = r.speech
                 r.undo?.let { u -> done.add(0, Done(r.actions.joinToString(if (p.persian) "؛ " else "; ") { it.summary }.ifEmpty { r.reply }, u)) }
             } catch (e: ProviderException) {
                 reply = context.aiError(e)
                 failed = e
             }
             phase = Phase.SPEAKING
-            speaker.say(reply, p.lang)
+            speaker.say(spoken.ifEmpty { reply }, p.lang) // the error text, or the reply with tiny-ava's short-vowel marks
             // After an error, wait before listening again so a broken key or a 429 never becomes a fast request loop.
             failed?.let { delay(if (it.limited) LIMITED_PAUSE_MS else ERROR_PAUSE_MS); failed = null }
             if (speaker.aiError != null) note = context.getString(R.string.vm_ai_voice_failed)

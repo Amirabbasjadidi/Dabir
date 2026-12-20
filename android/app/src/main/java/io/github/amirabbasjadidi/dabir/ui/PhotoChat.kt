@@ -113,7 +113,7 @@ private fun ChatScreen(app: DabirApp, image: ByteArray?, mode: String, startConv
                 setConversation(r.conversationId)
                 msgs += Msg(false, r.reply, r.undo, r.actions.joinToString(if (p.persian) "؛ " else "; ") { it.summary })
                 if (p.speak) launch {
-                    speaker.say(r.reply, p.lang)
+                    speaker.say(r.speech, p.lang)
                     if (speaker.aiError != null) android.widget.Toast.makeText(context, R.string.vm_ai_voice_failed, android.widget.Toast.LENGTH_SHORT).show()
                 }
             } catch (e: ProviderException) {

@@ -2,6 +2,7 @@ package io.github.amirabbasjadidi.dabir.agent
 
 import io.github.amirabbasjadidi.dabir.agent.Tools.s
 import io.github.amirabbasjadidi.dabir.ai.Provider
+import io.github.amirabbasjadidi.dabir.core.Diacritics
 import io.github.amirabbasjadidi.dabir.ai.ProviderException
 import io.github.amirabbasjadidi.dabir.data.TaskStore
 import io.github.amirabbasjadidi.dabir.data.Undo
@@ -29,6 +30,7 @@ data class Action(val tool: String, val args: JsonObject, val result: JsonObject
 
 data class AgentResult(
     val conversationId: String,
+    /** What is shown: [speech] without short-vowel marks. */
     val reply: String,
     val actions: List<Action>,
     /** Everything this turn changed, for one Undo (apply/think modes); null when nothing changed. */
@@ -36,6 +38,8 @@ data class AgentResult(
     /** Plan mode: confirm with [Agent.apply]. */
     val planId: String?,
     val model: String?,
+    /** What is read aloud: the reply as written, with the short-vowel marks tiny-ava uses ([Prompt.DIACRITICS_NOTE]). */
+    val speech: String = reply,
 )
 
 /**
@@ -73,12 +77,14 @@ class Agent(
      * The visible turns of [conversationId] (what the user said and the assistant's replies, without tool calls), so a
      * conversation started in the command bar continues in the full-screen chat with its history. Empty once it expired.
      */
-    suspend fun transcript(conversationId: String, mode: String = "apply"): List<Pair<Boolean, String>> =
-        conversations.load(conversationId, if (mode == "think") 0 else COMMAND_IDLE_MS).orEmpty().mapNotNull { m ->
+    suspend fun transcript(conversationId: String, mode: String = "apply"): List<Pair<Boolean, String>> {
+        val marks = profile().diacritics
+        return conversations.load(conversationId, if (mode == "think") 0 else COMMAND_IDLE_MS).orEmpty().mapNotNull { m ->
             val role = (m["role"] as? JsonPrimitive)?.contentOrNull
             val text = (m["content"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
-            if ((role == "user" || role == "assistant") && text.isNotEmpty()) (role == "user") to text else null
+            if ((role == "user" || role == "assistant") && text.isNotEmpty()) (role == "user") to (if (role == "assistant" && marks) Diacritics.strip(text) else text) else null
         }
+    }
 
     /** [image]: a photo the conversation is about. It is sent with every turn (the model sees it each time) but never stored. */
     suspend fun run(text: String, mode: String = "apply", conversationId: String? = null, image: ByteArray? = null): AgentResult {
@@ -120,7 +126,8 @@ class Agent(
                     else "حالا در یک یا دو جملهٔ کوتاه و گفتاری به کاربر جواب بده.")
                 continue
             }
-            for ((callId, name, args) in calls) {
+            for ((callId, name, raw) in calls) {
+                val args = if (p.diacritics) Diacritics.strip(raw) else raw // task titles are stored as shown
                 val key = "$name:${JsonObject(args.toSortedMap())}"
                 val result = if (name in Tools.MUTATING && key in seen) {
                     buildJsonObject { put("status", "skipped_duplicate") } // never apply the same action twice
@@ -149,7 +156,7 @@ class Agent(
             planId = UUID.randomUUID().toString()
             plans[planId] = Plan(actions.toList(), t)
         }
-        return AgentResult(convId, reply, actions, tools.undo.takeUnless { it.isEmpty || mode == "plan" }, planId, model)
+        return AgentResult(convId, if (p.diacritics) Diacritics.strip(reply) else reply, actions, tools.undo.takeUnless { it.isEmpty || mode == "plan" }, planId, model, speech = reply)
     }
 
     /** Applies a confirmed plan (all actions, or the [selected] indexes). Returns what was applied and one Undo. */

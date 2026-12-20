@@ -29,13 +29,14 @@ class AgentTest {
     private val now = LocalDateTime.of(2026, 12, 17, 10, 30) // a Thursday
     private val today: LocalDate = now.toLocalDate()
     private var lang = "fa"
+    private var marks = false // tiny-ava reads the replies
     private lateinit var agent: Agent
 
     @Before fun start() {
         server.start()
         val cfg = AiConfig(baseUrl = server.url("/v1").toString(), timeoutSec = 5)
         agent = Agent(Provider({ cfg }, { "k" }), store, conversations,
-            profile = { Prompt.Profile("سارا", lang, "friendly", listOf("ماهگون"), "Asia/Tehran") },
+            profile = { Prompt.Profile("سارا", lang, "friendly", listOf("ماهگون"), "Asia/Tehran", diacritics = marks) },
             thinkModel = { "gpt-6.1-sol" }, morningTime = { "08:00" }, zone = { ZoneId.of("Asia/Tehran") }, now = { now })
     }
 
@@ -43,6 +44,28 @@ class AgentTest {
 
     private fun args(vararg kv: Pair<String, Any>) = buildJsonObject {
         kv.forEach { (k, v) -> when (v) { is Int -> put(k, v); is Boolean -> put(k, v); else -> put(k, v.toString()) } }
+    }
+
+    /** With tiny-ava the prompt asks for short-vowel marks; the screen and the task list get the text without them. */
+    @Test fun diacriticsAreSpokenButNotShown() = runBlocking {
+        marks = true
+        mock.script += MockAi.call("add_task", args("title" to "جلسهٔ کاریِ فردا"))
+        mock.script += MockAi.say("جلسهٔ کاریِ فردا را اضافه کردم؛ گُل‌ها را هم یادت نرود.")
+        val r = agent.run("جلسه کاری فردا رو اضافه کن")
+        assertTrue(mock.requests.first().toString().contains("اعراب برای خواندن"))
+        assertEquals("جلسهٔ کاری فردا را اضافه کردم؛ گل‌ها را هم یادت نرود.", r.reply)
+        assertEquals("جلسهٔ کاریِ فردا را اضافه کردم؛ گُل‌ها را هم یادت نرود.", r.speech)
+        assertEquals("جلسهٔ کاری فردا", store.live().single().title) // stored without marks; the hamza of «جلسهٔ» stays
+        assertEquals(listOf(false to "جلسهٔ کاری فردا را اضافه کردم؛ گل‌ها را هم یادت نرود."), agent.transcript(r.conversationId).drop(1))
+    }
+
+    /** Any other engine: no rule in the prompt, and the reply is shown and spoken exactly as written. */
+    @Test fun otherEnginesAreUnchanged() = runBlocking {
+        mock.script += MockAi.say("گُل‌ها را بخر.")
+        val r = agent.run("یادم بنداز گل بخرم")
+        assertTrue(!mock.requests.first().toString().contains("اعراب برای خواندن"))
+        assertEquals("گُل‌ها را بخر.", r.reply)
+        assertEquals(r.reply, r.speech)
     }
 
     @Test fun textCommandAddsWithUndo() = runBlocking {
